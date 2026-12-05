@@ -47,7 +47,14 @@ export class LoginComponent {
       .subscribe({
         next: (response) => {
           if (response.success) {
-            this.router.navigate(['/dashboard']);
+            const user = response.data;
+            if (user.role === 'ROLE_ADMIN') {
+              this.router.navigate(['/clients']);
+            } else if (user.groupId == null || user.groupId <= 0) {
+              this.router.navigate(['/unassigned']);
+            } else {
+              this.router.navigate(['/dashboard']);
+            }
           } else {
             this.error.set(response.message || this.i18n.translate('login.error'));
           }

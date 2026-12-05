@@ -2,7 +2,7 @@
   <aside class="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-header-top">
-        <a class="header-logo" routerLink="/dashboard">
+        <a class="header-logo" [routerLink]="auth.user()?.role === 'ROLE_ADMIN' ? '/clients' : '/dashboard'">
           <span class="brand-icon material-symbols-rounded">local_florist</span>
           <span class="brand-name">{{ 'app.brand.name' | i18n }}</span>
         </a>
@@ -35,16 +35,18 @@
 
     <nav class="sidebar-nav">
       <div class="nav-list">
-        <a
-          class="nav-link"
-          routerLink="/dashboard"
-          routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: true }"
-          [attr.title]="collapsed() ? ('sidebar.dashboard' | i18n) : null"
-        >
-          <span class="nav-icon material-symbols-rounded">dashboard</span>
-          <span class="nav-label">{{ 'sidebar.dashboard' | i18n }}</span>
-        </a>
+        @if (auth.user()?.role === 'ROLE_USER') {
+          <a
+            class="nav-link"
+            routerLink="/dashboard"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            [attr.title]="collapsed() ? ('sidebar.dashboard' | i18n) : null"
+          >
+            <span class="nav-icon material-symbols-rounded">dashboard</span>
+            <span class="nav-label">{{ 'sidebar.dashboard' | i18n }}</span>
+          </a>
+        }
 
         <div class="nav-item nav-parent" [class.active]="isParentOpen('master')">
           <a
@@ -57,7 +59,7 @@
             <span class="nav-expand-icon material-symbols-rounded">expand_more</span>
           </a>
           <ul class="nav-submenu">
-            @if (auth.user()?.role === 'ROLE_CLIENT') {
+            @if (auth.user()?.role === 'ROLE_USER') {
               <li class="nav-item">
                 <a
                   class="nav-link"
@@ -159,10 +161,22 @@
                   <span class="nav-label">{{ 'sidebar.client.master' | i18n }}</span>
                 </a>
               </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  routerLink="/groups"
+                  routerLinkActive="active"
+                  [attr.title]="collapsed() ? ('sidebar.group.master' | i18n) : null"
+                >
+                  <span class="nav-icon material-symbols-rounded">groups</span>
+                  <span class="nav-label">{{ 'sidebar.group.master' | i18n }}</span>
+                </a>
+              </li>
             }
           </ul>
         </div>
 
+        @if (auth.user()?.role === 'ROLE_USER') {
         <div class="nav-item nav-parent" [class.active]="isParentOpen('sales')">
           <a
             class="nav-link nav-parent-link"
@@ -275,7 +289,9 @@
             </li>
           </ul>
         </div>
+        }
 
+        @if (auth.user()?.role === 'ROLE_USER') {
         <div class="nav-item nav-parent" [class.active]="isParentOpen('ledger')">
           <a
             class="nav-link nav-parent-link"
@@ -333,7 +349,9 @@
             </li>
           </ul>
         </div>
+        }
 
+        @if (auth.user()?.role === 'ROLE_USER') {
         <div class="nav-item nav-parent" [class.active]="isParentOpen('transaction')">
           <a
             class="nav-link nav-parent-link"
@@ -380,7 +398,9 @@
             </li>
           </ul>
         </div>
+        }
 
+        @if (auth.user()?.role === 'ROLE_USER') {
         <div class="nav-item nav-parent" [class.active]="isParentOpen('report')">
           <a
             class="nav-link nav-parent-link"
@@ -460,6 +480,7 @@
             </li>
           </ul>
         </div>
+        }
       </div>
 
       <div class="sidebar-footer">
@@ -472,7 +493,9 @@
   </aside>
 
   <div class="main-content">
-    <app-flower-price-ticker />
+    @if (auth.user()?.role === 'ROLE_USER') {
+      <app-flower-price-ticker />
+    }
     <div class="content-area">
       <router-outlet />
     </div>

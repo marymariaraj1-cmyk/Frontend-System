@@ -1,5 +1,7 @@
 export interface Client {
   clientId?: number;
+  groupId?: number | null;
+  groupName?: string | null;
   clientUsername: string;
   clientPassword?: string;
   clientShopName: string;
@@ -10,6 +12,7 @@ export interface Client {
 
 export function emptyClient(): Client {
   return {
+    groupId: null,
     clientUsername: '',
     clientPassword: '',
     clientShopName: '',

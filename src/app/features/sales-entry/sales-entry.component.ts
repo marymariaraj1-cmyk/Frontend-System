@@ -480,7 +480,7 @@ export class SalesEntryComponent implements OnInit {
         return;
       }
 
-      lineItems.push({ flowerType: flower, bagCount: row.bagCount, totalWeight: weight, price, amount, customerName: customer });
+      lineItems.push({ flowerType: flower, bagCount: row.bagCount?.trim() || undefined, totalWeight: weight, price, amount, customerName: customer });
     }
 
     if (lineItems.length === 0) {

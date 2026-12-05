@@ -14,7 +14,8 @@ export class FarmerService {
   }
 
   saveFarmer(farmer: Farmer): Observable<ApiResponse<void>> {
-    return this.api.post<void>('/farmers/save', farmer);
+    const { clientId: _clientId, ...payload } = farmer;
+    return this.api.post<void>('/farmers/save', payload);
   }
 
   deleteFarmer(farmerId: string): Observable<ApiResponse<void>> {

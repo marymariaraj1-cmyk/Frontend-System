@@ -14,7 +14,8 @@ export class BuyerService {
   }
 
   saveBuyer(buyer: Buyer): Observable<ApiResponse<void>> {
-    return this.api.post<void>('/buyers/save', buyer);
+    const { clientId: _clientId, ...payload } = buyer;
+    return this.api.post<void>('/buyers/save', payload);
   }
 
   deleteBuyer(buyerId: string): Observable<ApiResponse<void>> {

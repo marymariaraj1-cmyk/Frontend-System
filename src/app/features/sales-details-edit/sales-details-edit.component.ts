@@ -19,7 +19,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { formatCurrency, formatTotalWithPrecision, maxDecimalPlaces } from '../../core/utils/currency-format.util';
 import { formatDate } from '../../core/utils/date.util';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { formatWeight, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
+import { formatWeightFixed, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
 import { formatApiDate, isDecimal } from '../../core/utils/sales.util';
 
 interface EditRow {
@@ -169,7 +169,7 @@ export class SalesDetailsEditComponent implements OnInit {
   protected readonly noData = signal(false);
 
   protected readonly formatCurrency = formatCurrency;
-  protected readonly formatWeight = formatWeight;
+  protected readonly formatWeight = formatWeightFixed;
 
   protected salesNameLabel(value: string): string {
     return value && value.trim() ? value : this.i18n.translate('fls.sale.label');
@@ -317,8 +317,8 @@ export class SalesDetailsEditComponent implements OnInit {
             origFlower: entry.flowerType ?? '',
             bag: entry.bagCount != null ? String(entry.bagCount) : '',
             origBag: entry.bagCount != null ? String(entry.bagCount) : '',
-            weight: entry.totalWeight != null ? formatWeight(entry.totalWeight) : '',
-            origWeight: entry.totalWeight != null ? formatWeight(entry.totalWeight) : '',
+            weight: entry.totalWeight != null ? formatWeightFixed(entry.totalWeight) : '',
+            origWeight: entry.totalWeight != null ? formatWeightFixed(entry.totalWeight) : '',
             rate: this.formatDecimal(entry.perKgRate),
             origRate: this.formatDecimal(entry.perKgRate),
             amount: this.formatDecimal(entry.price),
@@ -737,7 +737,7 @@ export class SalesDetailsEditComponent implements OnInit {
         return;
       }
 
-      editedRows.push({ salesId: row.salesId, flowerType: flower, bagCount: row.bag, totalWeight: weight, price: rate, amount, customerName: row.customer.trim() });
+      editedRows.push({ salesId: row.salesId, flowerType: flower, bagCount: row.bag?.trim() || undefined, totalWeight: weight, price: rate, amount, customerName: row.customer.trim() });
     }
 
     const debitValue = this.debit().trim();

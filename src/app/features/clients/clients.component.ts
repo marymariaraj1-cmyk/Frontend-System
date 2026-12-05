@@ -3,10 +3,13 @@ import { FormsModule } from '@angular/forms';
 
 import { DataTableComponent, DataTableColumn } from '../../core/components/data-table/data-table.component';
 import { Client, emptyClient } from '../../core/models/client';
+import { Group } from '../../core/models/group';
 import { I18nPipe } from '../../core/pipes/i18n.pipe';
 import { ClientService } from '../../core/services/client.service';
+import { GroupService } from '../../core/services/group.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
+import { extractErrorMessage } from '../../core/utils/http-error.util';
 
 @Component({
   selector: 'app-clients',
@@ -17,10 +20,12 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class ClientsComponent implements OnInit {
   private readonly clientService = inject(ClientService);
+  private readonly groupService = inject(GroupService);
   private readonly i18n = inject(I18nService);
   private readonly toast = inject(ToastService);
 
   protected readonly rows = signal<Client[]>([]);
+  protected readonly groups = signal<Group[]>([]);
   protected readonly showForm = signal(false);
 
   protected readonly columns: DataTableColumn[] = [
@@ -41,6 +46,11 @@ export class ClientsComponent implements OnInit {
     {
       key: 'clientShopName',
       header: 'client.shop.name',
+      type: 'text',
+    },
+    {
+      key: 'groupName',
+      header: 'client.group',
       type: 'text',
     },
     {
@@ -73,6 +83,7 @@ export class ClientsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.loadGroups();
   }
 
   private load(): void {
@@ -85,6 +96,19 @@ export class ClientsComponent implements OnInit {
         }
       },
       error: () => this.toast.error(this.i18n.translate('common.load.failed')),
+    });
+  }
+
+  private loadGroups(): void {
+    this.groupService.getGroups().subscribe({
+      next: (response) => {
+        if (response.success) {
+          this.groups.set(response.data);
+        } else {
+          this.toast.error(response.message);
+        }
+      },
+      error: () => this.toast.error(this.i18n.translate('group.load.failed')),
     });
   }
 
@@ -104,6 +128,10 @@ export class ClientsComponent implements OnInit {
     this.showForm.set(false);
   }
 
+  protected isAdminAccount(): boolean {
+    return (this.form.clientUsername ?? '').trim().toLowerCase() === 'admin';
+  }
+
   protected submit(): void {
     if (this.submitting) {
       return;
@@ -116,12 +144,20 @@ export class ClientsComponent implements OnInit {
       this.toast.error(this.i18n.translate('client.shopname.required'));
       return;
     }
+    if (!this.isAdminAccount() && (this.form.groupId == null || this.form.groupId <= 0)) {
+      this.toast.error(this.i18n.translate('client.group.required'));
+      return;
+    }
     if (!this.editing && !this.form.clientPassword) {
       this.toast.error(this.i18n.translate('client.password.required'));
       return;
     }
     this.submitting = true;
-    this.clientService.saveClient(this.form).subscribe({
+    const payload = { ...this.form };
+    if (this.isAdminAccount()) {
+      payload.groupId = null;
+    }
+    this.clientService.saveClient(payload).subscribe({
       next: (response) => {
         this.submitting = false;
         if (response.success) {
@@ -133,9 +169,9 @@ export class ClientsComponent implements OnInit {
           this.toast.error(response.message);
         }
       },
-      error: () => {
+      error: (err: unknown) => {
         this.submitting = false;
-        this.toast.error(this.i18n.translate('common.save.failed'));
+        this.toast.error(extractErrorMessage(err, this.i18n.translate('common.save.failed')));
       },
     });
   }

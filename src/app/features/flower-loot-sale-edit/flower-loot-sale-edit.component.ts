@@ -11,7 +11,7 @@ import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatTotalWithPrecision, maxDecimalPlaces } from '../../core/utils/currency-format.util';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { formatWeight, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
+import { formatWeightFixed, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
 import { formatApiDate, isDecimal } from '../../core/utils/sales.util';
 
 interface EditRow {
@@ -112,7 +112,7 @@ export class FlowerLootSaleEditComponent implements OnInit {
     };
   });
 
-  protected readonly formatWeight = formatWeight;
+  protected readonly formatWeight = formatWeightFixed;
 
   protected readonly buyerColumns: DataTableColumn[] = [
     {
@@ -380,8 +380,8 @@ export class FlowerLootSaleEditComponent implements OnInit {
       origBag: this.formatDecimal(entry.bag),
       name: entry.name ?? '',
       origName: entry.name ?? '',
-      qty: entry.qty != null ? formatWeight(entry.qty) : '',
-      origQty: entry.qty != null ? formatWeight(entry.qty) : '',
+      qty: entry.qty != null ? formatWeightFixed(entry.qty) : '',
+      origQty: entry.qty != null ? formatWeightFixed(entry.qty) : '',
       rate: this.formatDecimal(entry.rate),
       origRate: this.formatDecimal(entry.rate),
       amount: this.formatDecimal(entry.amount),
@@ -711,7 +711,7 @@ export class FlowerLootSaleEditComponent implements OnInit {
     list: string[],
   ): boolean {
     const bag = row.bag.trim();
-    if (bag === '' || parseInt(bag, 10) <= 0) {
+    if (bag !== '' && (!/^\d+$/.test(bag) || parseInt(bag, 10) < 0)) {
       this.toast.error(this.i18n.translate('bag.count.config.invalid.count'));
       return false;
     }

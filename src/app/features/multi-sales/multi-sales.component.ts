@@ -18,7 +18,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { formatCurrency, formatTotalWithPrecision, maxDecimalPlaces } from '../../core/utils/currency-format.util';
 import { formatDate } from '../../core/utils/date.util';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { formatWeight, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
+import { formatWeightFixed, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
 import { formatApiDate, isDecimal } from '../../core/utils/sales.util';
 
 interface MultiSalesRow {
@@ -163,7 +163,7 @@ export class MultiSalesComponent implements OnInit {
   protected readonly bagConfigs = signal<BagCountConfigRow[]>([]);
 
   protected readonly formatCurrency = formatCurrency;
-  protected readonly formatWeight = formatWeight;
+  protected readonly formatWeight = formatWeightFixed;
 
   protected salesNameLabel(value: string): string {
     return value && value.trim() ? value : this.i18n.translate('fls.sale.label');
@@ -293,7 +293,7 @@ export class MultiSalesComponent implements OnInit {
       farmerName: entry.farmerName ?? '',
       flowerType: entry.flowerType ?? '',
       bagCount: entry.bagCount != null ? String(entry.bagCount) : '',
-      totalWeight: entry.totalWeight != null ? formatWeight(entry.totalWeight) : '',
+      totalWeight: entry.totalWeight != null ? formatWeightFixed(entry.totalWeight) : '',
       price: entry.price != null ? String(entry.price) : '',
       amount: entry.amount != null ? String(entry.amount) : '',
       customerName: entry.customerName ?? '',
@@ -532,7 +532,7 @@ export class MultiSalesComponent implements OnInit {
         return;
       }
 
-      lineItems.push({ farmerName: farmer, flowerType: flower, bagCount: row.bagCount, totalWeight: weight, price, amount, customerName: customer });
+      lineItems.push({ farmerName: farmer, flowerType: flower, bagCount: row.bagCount?.trim() || undefined, totalWeight: weight, price, amount, customerName: customer });
     }
 
     if (lineItems.length === 0) {

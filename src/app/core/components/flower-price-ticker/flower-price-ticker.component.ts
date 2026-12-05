@@ -25,7 +25,7 @@ export class FlowerPriceTickerComponent implements OnInit {
   constructor() {
     effect(() => {
       const user = this.auth.user();
-      if (user?.role === 'ROLE_CLIENT') {
+      if (user?.role === 'ROLE_USER') {
         this.loadTicker();
       } else {
         this.ticker.set([]);
@@ -37,12 +37,12 @@ export class FlowerPriceTickerComponent implements OnInit {
 
   ngOnInit(): void {
     this.flowerPriceService.tickerRefresh$obs.subscribe(() => {
-      if (this.auth.user()?.role === 'ROLE_CLIENT') this.loadTicker();
+      if (this.auth.user()?.role === 'ROLE_USER') this.loadTicker();
     });
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => {
-      if (this.auth.user()?.role === 'ROLE_CLIENT') this.loadTicker();
+      if (this.auth.user()?.role === 'ROLE_USER') this.loadTicker();
     });
-    if (this.auth.user()?.role === 'ROLE_CLIENT') this.loadTicker();
+    if (this.auth.user()?.role === 'ROLE_USER') this.loadTicker();
   }
 
   private loadTicker(): void {
