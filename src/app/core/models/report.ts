@@ -54,6 +54,7 @@ export interface CurrentDayProfitRow {
 }
 
 export interface CurrentDayProfitSalesDetail {
+  salesDate?: string;
   farmerId: string;
   farmerName: string;
   custName: string;

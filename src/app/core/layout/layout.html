@@ -20,10 +20,6 @@
         <button type="button" [class.active]="i18n.lang() === 'en'" (click)="switchLang('en')">EN</button>
         <button type="button" [class.active]="i18n.lang() === 'ta'" (click)="switchLang('ta')">தமிழ்</button>
       </div>
-      <div class="sidebar-lang" [attr.title]="'print.paper.size' | i18n">
-        <button type="button" [class.active]="paper.size() === '3in'" (click)="setPaperSize('3in')">3 {{ 'print.paper.inch' | i18n }}</button>
-        <button type="button" [class.active]="paper.size() === '4in'" (click)="setPaperSize('4in')">4 {{ 'print.paper.inch' | i18n }}</button>
-      </div>
     </div>
     <div class="user-info-badge">
       @if (auth.user()?.role === 'ROLE_ADMIN') {
@@ -146,6 +142,17 @@
                 >
                   <span class="nav-icon material-symbols-rounded">percent</span>
                   <span class="nav-label">{{ 'sidebar.farmer.commission.config' | i18n }}</span>
+                </a>
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  routerLink="/print-customization"
+                  routerLinkActive="active"
+                  [attr.title]="collapsed() ? ('sidebar.print.customization' | i18n) : null"
+                >
+                  <span class="nav-icon material-symbols-rounded">print</span>
+                  <span class="nav-label">{{ 'sidebar.print.customization' | i18n }}</span>
                 </a>
               </li>
             }

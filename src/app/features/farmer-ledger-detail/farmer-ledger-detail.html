@@ -27,13 +27,13 @@
     </div>
   </div>
 
-  @if (loaded() && !isReport()) {
+  @if (loaded()) {
     <div class="ldg-hero-stats">
       <div class="ldg-stat-chip">
         <span class="ldg-stat-icon material-symbols-rounded">flag</span>
         <div class="ldg-stat-meta">
           <span class="ldg-stat-label">{{ 'ledger.detail.col.opening.balance' | i18n }}</span>
-          <span class="ldg-stat-value" [class.ldg-bal-debit]="startOpening() < 0" [class.ldg-bal-credit]="startOpening() > 0">{{ formatCurrency(absValue(startOpening())) }}</span>
+          <span class="ldg-stat-value" [class.ldg-bal-positive]="startOpening() > 0" [class.ldg-bal-negative]="startOpening() < 0">{{ formatCurrency(absValue(startOpening())) }}</span>
         </div>
       </div>
       <div class="ldg-stat-chip">
@@ -68,7 +68,7 @@
         <span class="ldg-stat-icon material-symbols-rounded">account_balance_wallet</span>
         <div class="ldg-stat-meta">
           <span class="ldg-stat-label">{{ balanceLabel() }}</span>
-          <span class="ldg-stat-value" [class.ldg-bal-debit]="balanceIsDebit()" [class.ldg-bal-credit]="balanceIsCredit()">{{ formatCurrency(balanceAbs()) }}</span>
+          <span class="ldg-stat-value" [class.ldg-bal-positive]="balance() > 0" [class.ldg-bal-negative]="balance() < 0">{{ formatCurrency(balanceAbs()) }}</span>
         </div>
       </div>
     </div>
@@ -129,6 +129,30 @@
         </button>
       </div>
     }
+    <div class="ledger-legend">
+      <span class="ledger-legend-title">
+        <span class="material-symbols-rounded">palette</span>
+        {{ 'ledger.legend.title' | i18n }}
+      </span>
+      <span class="ledger-legend-item">
+        <span class="legend-swatch legend-swatch-debit"></span>
+        {{ 'ledger.legend.debit' | i18n }}
+      </span>
+      <span class="ledger-legend-item">
+        <span class="legend-swatch legend-swatch-credit"></span>
+        {{ 'ledger.legend.credit' | i18n }}
+      </span>
+      @if (!isReport()) {
+        <span class="ledger-legend-item">
+          <span class="legend-swatch legend-swatch-balance-positive"></span>
+          {{ 'ledger.legend.balance.positive' | i18n }}
+        </span>
+        <span class="ledger-legend-item">
+          <span class="legend-swatch legend-swatch-balance-negative"></span>
+          {{ 'ledger.legend.balance.negative' | i18n }}
+        </span>
+      }
+    </div>
     @if (displayRows().length > 0) {
       <app-data-table
         [columns]="columns()"
@@ -228,10 +252,15 @@
         }
       }
     }
-    @if (!isReport() && displayRows().length > 0) {
+    @if (loaded()) {
       <div class="ledger-summary">
         <div class="ledger-summary-title">
           <span class="material-symbols-rounded">receipt_long</span> {{ 'ledger.summary.title' | i18n }}
+        </div>
+        <div class="ledger-summary-row">
+          <span class="ledger-summary-icon credit"><span class="material-symbols-rounded">flag</span></span>
+          <span class="ledger-summary-label">{{ 'ledger.detail.col.opening.balance' | i18n }}</span>
+          <span class="ledger-summary-value" [class.bal-positive]="startOpening() > 0" [class.bal-negative]="startOpening() < 0">{{ formatCurrency(startOpening()) }}</span>
         </div>
         <div class="ledger-summary-row credit-row">
           <span class="ledger-summary-icon credit"><span class="material-symbols-rounded">local_florist</span></span>
@@ -243,7 +272,7 @@
           <span class="ledger-summary-label">{{ 'ledger.summary.debit' | i18n }}</span>
           <span class="ledger-summary-value">{{ formatCurrency(totalReceived()) }}</span>
         </div>
-        <div class="ledger-summary-row balance" [class.balance-debit]="balanceIsDebit()" [class.balance-credit]="balanceIsCredit()">
+        <div class="ledger-summary-row balance" [class.bal-positive]="balance() > 0" [class.bal-negative]="balance() < 0">
           <span class="ledger-summary-icon balance-icon"><span class="material-symbols-rounded">account_balance_wallet</span></span>
           <span class="ledger-summary-label">{{ balanceLabel() }}</span>
           <span class="ledger-summary-value">{{ formatCurrency(balanceAbs()) }}</span>

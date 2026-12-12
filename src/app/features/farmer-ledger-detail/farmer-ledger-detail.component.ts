@@ -7,7 +7,9 @@ import {
   FarmerSalesByDateData,
   FarmerSalesItem,
   FarmerSalesSummary,
+  LedgerDetailData,
 } from '../../core/models/ledger';
+import { calculateLedgerSummary, latestLedgerRow } from '../../core/utils/ledger-summary.util';
 import { I18nPipe } from '../../core/pipes/i18n.pipe';
 import { DateFormatPipe } from '../../core/pipes/date-format.pipe';
 import { ReceiptPrintButtonsComponent } from '../../core/components/receipt-print-buttons/receipt-print-buttons.component';
@@ -45,6 +47,8 @@ export class FarmerLedgerDetailComponent implements OnInit {
   protected readonly farmerId = signal('');
   protected readonly farmerName = signal('');
   protected readonly rows = signal<FarmerLedgerDetailRow[]>([]);
+  /** Opening carried into the displayed set when it has no rows (backend fallback). */
+  protected readonly carriedOpening = signal(0);
   protected readonly loading = signal(false);
   protected readonly loaded = signal(false);
 
@@ -66,6 +70,11 @@ export class FarmerLedgerDetailComponent implements OnInit {
     }
     return this.showClosed() ? this.rows() : this.rows().filter((row) => this.isActive(row));
   });
+
+  /** Single source of truth for the summary, the header cards and the print. */
+  protected readonly summary = computed(() =>
+    calculateLedgerSummary(this.totalBase(), 'farmer', this.openingForEmptyBase()),
+  );
 
   protected readonly columns = computed<DataTableColumn[]>(() =>
     this.isReport()
@@ -397,9 +406,11 @@ export class FarmerLedgerDetailComponent implements OnInit {
         `<th class="right">${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.col.received'))}</th>` +
         `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.detail.col.closing.balance'))}</th>`;
 
-    const totalSalesPrint = printRows.reduce((sum, r) => sum + (Number(r.sales) || 0), 0);
-    const totalDebitPrint = printRows.reduce((sum, r) => sum + (Number(r.creditAmount) || 0), 0);
-    const balancePrint = totalSalesPrint - totalDebitPrint;
+    const summary = this.summary();
+    const openingPrint = summary.openingBalance;
+    const totalSalesPrint = summary.increase;
+    const totalDebitPrint = summary.decrease;
+    const balancePrint = summary.balance;
     const balancePrintAbs = Math.abs(balancePrint);
     const balancePrintLabel =
       balancePrint < 0
@@ -412,6 +423,7 @@ export class FarmerLedgerDetailComponent implements OnInit {
     const summaryHtml =
       `<div style="max-width:420px;margin:10px auto 0;background:#f8fafc;border:1px solid #e0e7ff;border-radius:8px;padding:8px 10px;">` +
       `<div style="text-align:center;font-weight:700;font-size:8px;color:#4338ca;letter-spacing:0.6px;text-transform:uppercase;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #e0e7ff;">&#9998; ${this.escapeHtml(this.i18n.translate('ledger.summary.title'))}</div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#9873; ${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))}</span><strong style="color:#1e293b;">${this.formatNum(openingPrint)}</strong></div>` +
       `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#10022; ${this.escapeHtml(this.i18n.translate('ledger.summary.flower.credit.sale'))}</span><strong style="color:#15803d;">${this.formatNum(totalSalesPrint)}</strong></div>` +
       `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#9673; ${this.escapeHtml(this.i18n.translate('ledger.summary.debit'))}</span><strong style="color:#b91c1c;">${this.formatNum(totalDebitPrint)}</strong></div>` +
       `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin-top:6px;background:#fff;border:1px solid #c7d2fe;border-radius:6px;font-size:9px;font-weight:700;"><span style="color:${balancePrintColor};">&#9670; ${this.escapeHtml(balancePrintLabel)}</span><span style="color:${balancePrintColor};">${this.formatNum(balancePrintAbs)}</span></div>` +
@@ -544,9 +556,10 @@ export class FarmerLedgerDetailComponent implements OnInit {
         this.loading.set(false);
         this.loaded.set(true);
         if (response.success) {
-          this.rows.set(response.data);
+          this.applyDetail(response.data);
         } else {
           this.rows.set([]);
+          this.carriedOpening.set(0);
           this.toast.error(response.message);
         }
       },
@@ -554,9 +567,42 @@ export class FarmerLedgerDetailComponent implements OnInit {
         this.loading.set(false);
         this.loaded.set(true);
         this.rows.set([]);
+        this.carriedOpening.set(0);
         this.toast.error(extractErrorMessage(error, this.i18n.translate('common.load.failed')));
       },
     });
+  }
+
+  private applyDetail(
+    data: LedgerDetailData<FarmerLedgerDetailRow> | FarmerLedgerDetailRow[] | null | undefined,
+  ): void {
+    // Tolerate the previous array payload so a mixed deployment cannot blank the screen.
+    if (Array.isArray(data)) {
+      this.rows.set(data);
+      this.carriedOpening.set(0);
+      return;
+    }
+    this.rows.set(data?.rows ?? []);
+    this.carriedOpening.set(Number(data?.openingBalance) || 0);
+  }
+
+  /**
+   * Opening carried into a displayed set that has no rows.
+   * In the all-ledger view an empty set usually means every row is settled and
+   * hidden, so the balance carried in is the closing balance of the latest row
+   * (rule 2). Otherwise the backend-supplied carried/configured value is used.
+   */
+  private openingForEmptyBase(): number {
+    if (this.totalBase().length > 0) {
+      return this.carriedOpening();
+    }
+    if (!this.isReport()) {
+      const last = latestLedgerRow(this.rows());
+      if (last) {
+        return Number(last.closingBalance) || 0;
+      }
+    }
+    return this.carriedOpening();
   }
 
   private totalBase(): FarmerLedgerDetailRow[] {
@@ -564,16 +610,15 @@ export class FarmerLedgerDetailComponent implements OnInit {
   }
 
   protected startOpening(): number {
-    const rows = this.displayRows();
-    return rows.length > 0 ? Number(rows[0].openingBalance) || 0 : 0;
+    return this.summary().openingBalance;
   }
 
   protected totalSales(): number {
-    return this.totalBase().reduce((sum, row) => sum + (Number(row.sales) || 0), 0);
+    return this.summary().increase;
   }
 
   protected totalReceived(): number {
-    return this.totalBase().reduce((sum, row) => sum + (Number(row.creditAmount) || 0), 0);
+    return this.summary().decrease;
   }
 
   protected currentDaySales(): number {
@@ -595,7 +640,7 @@ export class FarmerLedgerDetailComponent implements OnInit {
   }
 
   protected balance(): number {
-    return this.totalSales() - this.totalReceived();
+    return this.summary().balance;
   }
 
   protected balanceAbs(): number {

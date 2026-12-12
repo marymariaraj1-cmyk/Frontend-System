@@ -115,6 +115,13 @@ export const routes: Routes = [
               ),
           },
           {
+            path: 'print-customization',
+            loadComponent: () =>
+              import('./features/print-customization/print-customization.component').then(
+                (m) => m.PrintCustomizationComponent,
+              ),
+          },
+          {
             path: 'sales-details-edit',
             loadComponent: () =>
               import('./features/sales-details-edit/sales-details-edit.component').then(

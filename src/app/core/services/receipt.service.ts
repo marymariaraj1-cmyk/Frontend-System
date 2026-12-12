@@ -1,12 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { PrintHeader } from '../models/print-header';
 import { ShopProfile } from '../models/shop-profile';
+import { RECEIPT_QUOTES } from '../print/receipt-quotes';
+import { buildPrintHeaderHtml } from '../utils/print-header.util';
 import { printHtml } from '../utils/print.util';
 import { AuthService } from './auth.service';
 import { ClientProfileService } from './client-profile.service';
 import { I18nService } from './i18n.service';
 import { PaperSize, PaperSizeService } from './paper-size.service';
+import { PrintHeaderService } from './print-header.service';
 
 export type ReceiptFormat = 'pdf' | 'image';
 
@@ -32,6 +36,7 @@ export class ReceiptService {
   private readonly clientProfile = inject(ClientProfileService);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
+  private readonly printHeader = inject(PrintHeaderService);
 
   spec(): ReceiptPaperSpec {
     return PAPER_SPECS[this.paperSize.size()];
@@ -83,32 +88,43 @@ export class ReceiptService {
     return { date, time };
   }
 
-  headerHtml(profile: ShopProfile, billNo: string, date: string, time: string): string {
+  headerHtml(
+    header: PrintHeader | null,
+    profile: ShopProfile,
+    billNo: string,
+    date: string,
+    time: string,
+  ): string {
     const t = this.i18n.translate.bind(this.i18n);
     const esc = ReceiptService.escape;
-    let html =
-      `<div class="rcpt-shop">` +
-      `<h2>${esc(profile.shopName)}</h2>`;
-    if ((profile.shopAddress ?? '').trim() !== '') {
-      html += `<p>${esc(profile.shopAddress)}</p>`;
-    }
-    if ((profile.contactNo ?? '').trim() !== '') {
-      html += `<p>${esc(t('receipt.mobile'))}: ${esc(profile.contactNo)}</p>`;
-    }
-    html +=
-      `</div>` +
+    return (
+      buildPrintHeaderHtml(header, profile, t('receipt.mobile')) +
       `<div class="rcpt-meta">` +
       `<div><span>${esc(t('receipt.bill.no'))}: ${esc(billNo)}</span></div>` +
       `<div><span>${esc(t('receipt.date'))}: ${esc(date)}</span></div>` +
       `<div><span>${esc(t('receipt.time'))}: ${esc(time)}</span></div>` +
-      `</div>`;
-    return html;
+      `</div>`
+    );
   }
 
   footerHtml(): string {
     const t = this.i18n.translate.bind(this.i18n);
     const esc = ReceiptService.escape;
-    return `<div class="rcpt-footer"><div>${esc(t('receipt.thanks'))}</div></div>`;
+    return (
+      `<div class="rcpt-footer">` +
+      `<div>${esc(t('receipt.thanks'))}</div>` +
+      `<div class="rcpt-quote">${esc(this.randomQuote())}</div>` +
+      `</div>`
+    );
+  }
+
+  /** Pick one quote per print, in the language currently selected on screen. */
+  private randomQuote(): string {
+    if (RECEIPT_QUOTES.length === 0) {
+      return '';
+    }
+    const quote = RECEIPT_QUOTES[Math.floor(Math.random() * RECEIPT_QUOTES.length)];
+    return this.i18n.lang() === 'ta' ? quote.ta : quote.en;
   }
 
   styleHtml(spec: ReceiptPaperSpec): string {
@@ -117,10 +133,19 @@ export class ReceiptService {
       `@page{size:${spec.pageSize};margin:0;}` +
       `html{margin:0;padding:0;}` +
       `body{margin:0;padding:2mm 1.5mm;width:${spec.bodyWidth};box-sizing:border-box;` +
-      `font-family:"Courier New",monospace;font-size:9px;line-height:1.4;color:#000;background:#fff;}` +
+      `font-family:"Courier New","Nirmala UI","Latha","Noto Sans Tamil",monospace;font-size:9px;line-height:1.4;color:#000;background:#fff;font-weight:700;}` +
+      `body *{font-weight:700 !important;}` +
       `.rcpt-shop{text-align:center;border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:4px;}` +
-      `.rcpt-shop h2{font-size:13px;margin:0 0 2px;font-weight:700;letter-spacing:0.5px;}` +
+      `.rcpt-shop h2{font-size:14px;margin:1px 0 2px;font-weight:700;letter-spacing:0.5px;word-break:break-word;}` +
       `.rcpt-shop p{font-size:8px;margin:1px 0;color:#222;}` +
+      `.rcpt-religion-logo{display:block;width:38px;height:38px;object-fit:contain;margin:0 auto 3px;}` +
+      `.rcpt-religion-sentence{font-size:9px;line-height:1.4;margin:0 0 4px;color:#222;word-break:break-word;}` +
+      `.rcpt-shop-logo{display:block;width:46px;height:46px;border-radius:50%;object-fit:contain;margin:2px auto 4px;}` +
+      `.rcpt-shop-logo-horizontal{width:auto;height:14mm;max-width:70%;border-radius:0;}` +
+      `.rcpt-shop-logo-stacked{width:auto;height:22mm;max-width:70%;border-radius:0;}` +
+      `.rcpt-shop-logo-badge{width:46px;height:46px;border-radius:50%;}` +
+      `.rcpt-shop-logo-text{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;letter-spacing:0.5px;line-height:1;text-align:center;}` +
+      `.rcpt-shop-line{font-size:8px;line-height:1.45;margin:1px 0;color:#222;word-break:break-word;}` +
       `.rcpt-meta{border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:5px;font-size:8px;line-height:1.5;text-align:right;}` +
       `.rcpt-meta span{display:block;}` +
       `table{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:8.5px;table-layout:fixed;}` +
@@ -133,6 +158,7 @@ export class ReceiptService {
       `table:not(.summary-table) th.sno,table:not(.summary-table) td.sno{width:26px;}` +
       `.divider{border-top:1px solid #000;margin:6px 0;}` +
       `.rcpt-footer{text-align:center;margin-top:8px;font-size:8px;line-height:1.5;border-top:1px solid #000;padding-top:5px;}` +
+      `.rcpt-quote{font-size:7.5px;line-height:1.4;margin-top:2px;word-break:break-word;}` +
       `.print-info{margin-bottom:6px;font-size:8px;line-height:1.5;}` +
       `.print-info span{display:block;}` +
       `.print-info strong{font-size:8px;}` +
@@ -165,15 +191,24 @@ export class ReceiptService {
 
   /** Build the full receipt document (without the auto-print script). */
   async buildDocument(title: string, contentHtml: string): Promise<{ doc: string; billNo: string }> {
+    const [profile, header] = await Promise.all([
+      this.shopProfile(),
+      firstValueFrom(this.printHeader.load()),
+    ]);
+    // The header load also refreshes the group's saved paper size.
     const spec = this.spec();
-    const profile = await this.shopProfile();
     const billNo = this.billNo();
     const { date, time } = this.billDateTime();
+    // Allow the religion-logo path fallback to resolve inside the print window
+    // and the hidden html2canvas frame. Data URIs are used when available.
+    const baseHref = ReceiptService.escape(document.baseURI);
     const doc =
-      `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${ReceiptService.escape(title)}</title>` +
+      `<!DOCTYPE html><html><head><meta charset="UTF-8">` +
+      `<base href="${baseHref}">` +
+      `<title>${ReceiptService.escape(title)}</title>` +
       this.styleHtml(spec) +
       `</head><body>` +
-      this.headerHtml(profile, billNo, date, time) +
+      this.headerHtml(header, profile, billNo, date, time) +
       contentHtml +
       this.footerHtml() +
       `</body></html>`;
@@ -190,6 +225,8 @@ export class ReceiptService {
     opts: { title: string; fileBase: string; format: ReceiptFormat },
   ): Promise<ReceiptOutput> {
     try {
+      // Load the group's header first: it carries the saved paper size.
+      await firstValueFrom(this.printHeader.load());
       const spec = this.spec();
       const { doc, billNo } = await this.buildDocument(opts.title, contentHtml);
       if (opts.format === 'pdf') {
@@ -220,6 +257,15 @@ export class ReceiptService {
       frameDoc.open();
       frameDoc.write(docHtml);
       frameDoc.close();
+      // The custom header may contain SVG logos. Wait for them (and Tamil text)
+      // to paint before html2canvas snapshots the document.
+      await this.waitForImages(frameDoc);
+      // html2canvas 1.4.1 does not support CSS object-fit and can misread the
+      // intrinsic size of SVG <img> elements (especially data: SVGs without a
+      // rasterized size), which shows logos partially/clipped in PNG output.
+      // Rasterize SVG logos to PNG data URLs at their laid-out size first;
+      // browser-print PDF keeps using the original SVG document.
+      await this.rasterizeSvgImages(frameDoc);
       await new Promise((resolve) => setTimeout(resolve, 120));
       const target = frameDoc.body;
       frame.style.height = `${target.scrollHeight}px`;
@@ -230,6 +276,93 @@ export class ReceiptService {
       });
     } finally {
       frame.remove();
+    }
+  }
+
+  /** Resolve when every header logo has loaded, failed, or timed out. */
+  private async waitForImages(doc: Document): Promise<void> {
+    const images = Array.from(doc.images);
+    if (images.length === 0) {
+      return;
+    }
+    await Promise.all(
+      images.map(
+        (image) =>
+          new Promise<void>((resolve) => {
+            if (image.complete) {
+              resolve();
+              return;
+            }
+            let settled = false;
+            const finish = (): void => {
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            };
+            image.addEventListener('load', finish, { once: true });
+            image.addEventListener('error', finish, { once: true });
+            window.setTimeout(finish, 2000);
+          }),
+      ),
+    );
+  }
+
+  /**
+   * Replace SVG <img> sources with PNG data URLs so html2canvas captures them
+   * reliably. This runs only in the hidden image-export frame (never in the
+   * browser-print/PDF document).
+   */
+  private async rasterizeSvgImages(doc: Document): Promise<void> {
+    const images = Array.from(doc.images).filter((img) => {
+      const src = img.getAttribute('src') || '';
+      const lower = src.toLowerCase();
+      return lower.startsWith('data:image/svg+xml') || lower.endsWith('.svg') || lower.includes('.svg?');
+    });
+    await Promise.all(images.map((img) => this.rasterizeSvgImage(img)));
+  }
+
+  private async rasterizeSvgImage(img: HTMLImageElement): Promise<void> {
+    try {
+      const rect = img.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width || img.naturalWidth || img.width || 64));
+      const height = Math.max(1, Math.round(rect.height || img.naturalHeight || img.height || 64));
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        return;
+      }
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0, width, height);
+      const png = canvas.toDataURL('image/png');
+      if (!png || png === 'data:,' || png === 'data:image/png;base64,') {
+        return;
+      }
+      if (img.src === png) {
+        return;
+      }
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const finish = (): void => {
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        };
+        img.addEventListener('load', finish, { once: true });
+        img.addEventListener('error', finish, { once: true });
+        window.setTimeout(finish, 2000);
+        img.src = png;
+        // Data URLs can resolve synchronously in some browsers.
+        if (img.complete && img.naturalWidth > 0) {
+          finish();
+        }
+      });
+    } catch {
+      // Keep original SVG source; browser print still uses the untouched document.
     }
   }
 

@@ -6,6 +6,7 @@ import {
   FarmerLedgerDetailRow,
   FarmerLedgerEntry,
   FarmerSalesByDateData,
+  LedgerDetailData,
   LedgerReportRow,
 } from '../models/ledger';
 import { ApiService } from './api.service';
@@ -22,22 +23,26 @@ export class FarmerLedgerService {
     farmerId: string,
     fromDate?: string,
     toDate?: string,
-  ): Observable<ApiResponse<FarmerLedgerDetailRow[]>> {
+  ): Observable<ApiResponse<LedgerDetailData<FarmerLedgerDetailRow>>> {
     let params = `farmerId=${encodeURIComponent(farmerId)}`;
     if (fromDate && toDate) {
       params += `&fromDate=${fromDate}&toDate=${toDate}`;
     }
-    return this.api.get<FarmerLedgerDetailRow[]>(`/farmer-ledger-detail/data?${params}`);
+    return this.api.get<LedgerDetailData<FarmerLedgerDetailRow>>(
+      `/farmer-ledger-detail/data?${params}`,
+    );
   }
 
   getFarmerReportDetail(
     farmerId: string,
     fromDate: string,
     toDate: string,
-  ): Observable<ApiResponse<FarmerLedgerDetailRow[]>> {
+  ): Observable<ApiResponse<LedgerDetailData<FarmerLedgerDetailRow>>> {
     const params =
       `farmerId=${encodeURIComponent(farmerId)}&fromDate=${fromDate}&toDate=${toDate}&report=true`;
-    return this.api.get<FarmerLedgerDetailRow[]>(`/farmer-ledger-detail/data?${params}`);
+    return this.api.get<LedgerDetailData<FarmerLedgerDetailRow>>(
+      `/farmer-ledger-detail/data?${params}`,
+    );
   }
 
   getFarmerNames(): Observable<ApiResponse<string[]>> {

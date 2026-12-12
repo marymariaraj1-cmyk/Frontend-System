@@ -34,15 +34,24 @@ export class SalesReportService {
     });
   }
 
-  getCurrentDayProfit(): Observable<ApiResponse<CurrentDayProfitRow[]>> {
-    return this.api.get<CurrentDayProfitRow[]>('/current-day-profit/data');
+  getCurrentDayProfit(
+    fromDate: string,
+    toDate: string,
+  ): Observable<ApiResponse<CurrentDayProfitRow[]>> {
+    return this.api.get<CurrentDayProfitRow[]>(
+      `/current-day-profit/data?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
+    );
   }
 
   getCurrentDayProfitSalesDetails(
     farmerId: string,
+    fromDate: string,
+    toDate: string,
   ): Observable<ApiResponse<CurrentDayProfitSalesDetail[]>> {
     return this.api.post<CurrentDayProfitSalesDetail[]>('/current-day-profit/sales-details', {
       farmerId,
+      from: fromDate,
+      to: toDate,
     });
   }
 }

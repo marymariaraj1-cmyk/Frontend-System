@@ -2280,8 +2280,7 @@ table td[style*="text-align:right"] {
 .report-popup {
     background: #fff;
     border-radius: 16px;
-    width: 90%;
-    max-width: 720px;
+    width: min(1000px, 95vw);
     max-height: 82vh;
     overflow: hidden;
     display: flex;
@@ -2379,7 +2378,7 @@ table td[style*="text-align:right"] {
 
 .report-popup-body {
     padding: 18px 20px;
-    overflow-y: auto;
+    overflow: auto;
     flex: 1;
     background: linear-gradient(180deg, #fdfdfe, #ffffff);
 }

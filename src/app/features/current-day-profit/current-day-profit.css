@@ -201,6 +201,19 @@
   font-size: 13px;
 }
 
+.cdp-main-table {
+  table-layout: fixed;
+  min-width: 980px;
+}
+
+.cdp-main-table td {
+  vertical-align: middle;
+}
+
+.cdp-main-table td.amount-col {
+  white-space: nowrap;
+}
+
 .report-table th,
 .report-table td {
   padding: 10px 12px;
@@ -221,6 +234,11 @@
 .report-table .amount-col {
   text-align: right;
   font-weight: 600;
+}
+
+.report-table td.amount-col,
+.report-table th.amount-col {
+  text-align: right;
 }
 
 .report-table tbody tr {
@@ -279,6 +297,8 @@
 .rpt-name {
   font-weight: 600;
   color: #2b2f3a;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .rpt-amt {
@@ -287,6 +307,71 @@
   font-size: 12.5px;
   font-weight: 700;
   border-radius: 18px;
+}
+
+.amt-action-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.amt-value {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.action-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  flex: 0 0 32px;
+  margin-left: 4px;
+}
+
+.commission-col .view-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Keep header amount label on the same right edge as body amount chips (slot sits beyond). */
+.cdp-main-table th.commission-col {
+  padding-right: 48px;
+}
+
+/* ==================== COMMISSION DETAIL POPUP TABLE ==================== */
+.cdp-popup-wrap {
+  overflow-x: auto;
+}
+
+.cdp-popup-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 780px;
+}
+
+.cdp-popup-table th,
+.cdp-popup-table td {
+  vertical-align: middle;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.cdp-popup-table th {
+  white-space: normal;
+}
+
+.cdp-popup-table th.amount-col,
+.cdp-popup-table td.amount-col {
+  text-align: right;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .chip-sales {
@@ -353,6 +438,53 @@
   color: #94a3b8;
   padding: 28px;
   font-style: italic;
+}
+
+/* ==================== PERIOD TABS (same preset logic/pattern as Farmer Sales Report) ==================== */
+.period-tabs {
+  display: inline-flex;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff5f6;
+  border: 1px solid #fecdd3;
+}
+
+.period-tab {
+  padding: 8px 18px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.period-tab:hover {
+  background: #fff;
+  color: #be123c;
+}
+
+.period-tab.active {
+  background: linear-gradient(135deg, #f43f5e, #be123c);
+  color: #fff;
+}
+
+.form-actions-inline {
+  display: flex;
+  align-items: flex-end;
+}
+
+.rpt-period {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #be123c;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  padding: 4px 10px;
+  border-radius: 16px;
+  white-space: nowrap;
 }
 
 /* ==================== RESPONSIVE ==================== */

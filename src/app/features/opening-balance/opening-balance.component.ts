@@ -207,7 +207,9 @@ protected initials(name: string): string {
     }
     const value = (this.farmerEdits[row.farmerId] ?? '').trim();
     const date = (this.farmerDateEdits[row.farmerId] ?? '').trim();
-    if (value === '' || Number.isNaN(Number(value)) || Number(value) <= 0) {
+    // Negative opening balances are valid (advance / credit with the party).
+    // Only reject blank or non-numeric input; the backend stores the signed value.
+    if (value === '' || !this.isValidAmount(value)) {
       this.toast.error(this.i18n.translate('opening.balance.config.invalid.amount'));
       return;
     }
@@ -239,7 +241,9 @@ protected initials(name: string): string {
     }
     const value = (this.buyerEdits[row.buyerId] ?? '').trim();
     const date = (this.buyerDateEdits[row.buyerId] ?? '').trim();
-    if (value === '' || Number.isNaN(Number(value)) || Number(value) <= 0) {
+    // Negative opening balances are valid (advance / credit with the party).
+    // Only reject blank or non-numeric input; the backend stores the signed value.
+    if (value === '' || !this.isValidAmount(value)) {
       this.toast.error(this.i18n.translate('opening.balance.config.invalid.amount'));
       return;
     }
@@ -273,6 +277,11 @@ protected initials(name: string): string {
   protected resetBuyer(row: OpeningBalanceBuyerRow): void {
     this.buyerEdits[row.buyerId] = String(row.openingBalance ?? 0);
     this.buyerDateEdits[row.buyerId] = row.openingBalanceDate ?? '';
+  }
+
+  private isValidAmount(value: string): boolean {
+    // Optional sign + digits; negatives are allowed for advances/credits.
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) && !Number.isNaN(Number(value));
   }
 
   private isValidDate(date: string): boolean {

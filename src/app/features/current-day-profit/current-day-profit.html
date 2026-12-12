@@ -14,11 +14,73 @@
         <p>{{ 'current.day.total.commission.sub' | i18n }}</p>
       </div>
     </div>
-    <div class="cdp-hero-action">
-      <button type="button" class="cdp-generate-btn" [disabled]="loading()" (click)="search()">
-        <span class="material-symbols-rounded">calculate</span>
-        {{ 'current.day.total.commission.generate.btn' | i18n }}
-      </button>
+  </div>
+</div>
+
+<div class="card rpt-card">
+  <div class="rpt-card-head">
+    <span class="rpt-chip material-symbols-rounded">tune</span>
+    <h3>{{ 'farmer.sales.report.filters' | i18n }}</h3>
+  </div>
+  <div class="card-body">
+    <div class="form-row">
+      <div class="form-group">
+        <label>{{ 'report.period' | i18n }}</label>
+        <div class="period-tabs">
+          <button
+            type="button"
+            class="period-tab"
+            [class.active]="period() === 'daily'"
+            (click)="setPeriod('daily')"
+          >
+            {{ 'report.period.daily' | i18n }}
+          </button>
+          <button
+            type="button"
+            class="period-tab"
+            [class.active]="period() === 'monthly'"
+            (click)="setPeriod('monthly')"
+          >
+            {{ 'report.period.monthly' | i18n }}
+          </button>
+          <button
+            type="button"
+            class="period-tab"
+            [class.active]="period() === 'yearly'"
+            (click)="setPeriod('yearly')"
+          >
+            {{ 'report.period.yearly' | i18n }}
+          </button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="fromDate">{{ 'txn.from.date' | i18n }}</label>
+        <input
+          id="fromDate"
+          name="fromDate"
+          type="date"
+          [max]="maxDate"
+          [ngModel]="fromDate()"
+          (ngModelChange)="onFromDateChange($event)"
+        />
+      </div>
+      <div class="form-group">
+        <label for="toDate">{{ 'txn.to.date' | i18n }}</label>
+        <input
+          id="toDate"
+          name="toDate"
+          type="date"
+          [max]="maxDate"
+          [ngModel]="toDate()"
+          (ngModelChange)="onToDateChange($event)"
+        />
+      </div>
+      <div class="form-group form-actions-inline">
+        <button type="button" class="btn btn-primary" [disabled]="loading() || rangeInvalid()" (click)="searchCustom()">
+          <span class="material-symbols-rounded">search</span>
+          {{ 'farmer.sales.report.fetch.btn' | i18n }}
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -34,6 +96,9 @@
     <div class="rpt-card-head">
       <span class="rpt-chip material-symbols-rounded">grid_view</span>
       <h3>{{ 'current.day.total.commission.grid.title' | i18n }}</h3>
+      @if (periodLabel()) {
+        <span class="rpt-period">{{ periodLabel() }}</span>
+      }
       @if (rows().length > 0) {
         <span class="rpt-count">{{ rows().length }}</span>
       }
@@ -43,8 +108,8 @@
         [columns]="columns"
         [data]="rows()"
         trackKey="farmerId"
-        tableClasses="report-table"
-        wrapperClasses="table-container"
+        tableClasses="report-table cdp-main-table"
+        wrapperClasses="table-container cdp-main-wrap"
         emptyKey="current.day.total.commission.no.records"
       >
         <ng-template #row let-row let-idx="idx" let-pageStart="pageStart">
@@ -56,15 +121,19 @@
               <span class="rpt-name">{{ row.farmerName }}</span>
             </div>
           </td>
-          <td class="amount-col"><span class="rpt-amt chip-sales">{{ formatCurrency(row.totalSalesAmt) }}</span></td>
-          <td class="amount-col"><span class="rpt-amt chip-net">{{ formatCurrency(row.totalNetAmt) }}</span></td>
-          <td class="amount-col"><span class="rpt-amt chip-debit">{{ formatCurrency(row.debitAmt) }}</span></td>
-          <td class="amount-col"><span class="rpt-amt chip-final">{{ formatCurrency(row.finalAmt) }}</span></td>
-          <td class="amount-col">
-            <span class="rpt-amt chip-commission">{{ formatCurrency(row.commissionAmt) }}</span>
-            <a class="view-link" (click)="openSalesDetail(row.farmerId, row.farmerName)" [attr.title]="'btn.view' | i18n">
-              <span class="material-symbols-rounded view-icon">visibility</span>
-            </a>
+          <td class="amount-col"><span class="rpt-amt chip-sales amt-value">{{ formatCurrency(row.totalSalesAmt) }}</span></td>
+          <td class="amount-col"><span class="rpt-amt chip-net amt-value">{{ formatCurrency(row.totalNetAmt) }}</span></td>
+          <td class="amount-col"><span class="rpt-amt chip-debit amt-value">{{ formatCurrency(row.debitAmt) }}</span></td>
+          <td class="amount-col"><span class="rpt-amt chip-final amt-value">{{ formatCurrency(row.finalAmt) }}</span></td>
+          <td class="amount-col commission-col">
+            <div class="amt-action-cell">
+              <span class="rpt-amt chip-commission amt-value">{{ formatCurrency(row.commissionAmt) }}</span>
+              <span class="action-slot">
+                <a class="view-link" (click)="openSalesDetail(row.farmerId, row.farmerName)" [attr.title]="'btn.view' | i18n">
+                  <span class="material-symbols-rounded view-icon">visibility</span>
+                </a>
+              </span>
+            </div>
           </td>
           </tr>
         </ng-template>
@@ -72,17 +141,21 @@
           <tr class="report-footer-row rpt-total-row">
             <td></td>
             <td>{{ 'report.total' | i18n }}</td>
-            <td class="amount-col">{{ formatCurrency(totalSales(all)) }}</td>
-            <td class="amount-col">{{ formatCurrency(totalNet(all)) }}</td>
-            <td class="amount-col">{{ formatCurrency(totalDebit(all)) }}</td>
-            <td class="amount-col">{{ formatCurrency(totalFinal(all)) }}</td>
-            <td class="amount-col">
-              {{ formatCurrency(totalCommission(all)) }}
-              @if (all.length > 0) {
-                <a class="view-link" (click)="openSalesDetail('', '')" [attr.title]="'btn.view' | i18n">
-                  <span class="material-symbols-rounded view-icon">visibility</span>
-                </a>
-              }
+            <td class="amount-col"><span class="amt-value">{{ formatCurrency(totalSales(all)) }}</span></td>
+            <td class="amount-col"><span class="amt-value">{{ formatCurrency(totalNet(all)) }}</span></td>
+            <td class="amount-col"><span class="amt-value">{{ formatCurrency(totalDebit(all)) }}</span></td>
+            <td class="amount-col"><span class="amt-value">{{ formatCurrency(totalFinal(all)) }}</span></td>
+            <td class="amount-col commission-col">
+              <div class="amt-action-cell">
+                <span class="amt-value">{{ formatCurrency(totalCommission(all)) }}</span>
+                <span class="action-slot">
+                  @if (all.length > 0) {
+                    <a class="view-link" (click)="openSalesDetail('', '')" [attr.title]="'btn.view' | i18n">
+                      <span class="material-symbols-rounded view-icon">visibility</span>
+                    </a>
+                  }
+                </span>
+              </div>
             </td>
           </tr>
         </ng-template>
@@ -100,15 +173,35 @@
       </div>
       <div class="report-popup-body">
         <app-data-table
-          [columns]="popupColumns"
+          [columns]="isSingleDay()
+            ? [
+                { key: 'farmerName', header: 'current.day.total.commission.popup.col.farmer.name', type: 'text', width: '170px' },
+                { key: 'custName', header: 'current.day.total.commission.popup.col.customer.name', type: 'text', width: '190px' },
+                { key: 'flowerType', header: 'current.day.total.commission.popup.col.flower.type', type: 'text', width: '160px' },
+                { key: 'totalWeight', header: 'current.day.total.commission.popup.col.quantity', type: 'number', className: 'amount-col', width: '90px' },
+                { key: 'perKgRate', header: 'current.day.total.commission.popup.col.rate', type: 'number', className: 'amount-col', width: '100px' },
+                { key: 'price', header: 'current.day.total.commission.popup.col.amount', type: 'number', className: 'amount-col', width: '120px' }
+              ]
+            : [
+                { key: 'salesDate', header: 'current.day.total.commission.popup.col.sales.date', type: 'date', width: '110px' },
+                { key: 'farmerName', header: 'current.day.total.commission.popup.col.farmer.name', type: 'text', width: '150px' },
+                { key: 'custName', header: 'current.day.total.commission.popup.col.customer.name', type: 'text', width: '170px' },
+                { key: 'flowerType', header: 'current.day.total.commission.popup.col.flower.type', type: 'text', width: '150px' },
+                { key: 'totalWeight', header: 'current.day.total.commission.popup.col.quantity', type: 'number', className: 'amount-col', width: '90px' },
+                { key: 'perKgRate', header: 'current.day.total.commission.popup.col.rate', type: 'number', className: 'amount-col', width: '100px' },
+                { key: 'price', header: 'current.day.total.commission.popup.col.amount', type: 'number', className: 'amount-col', width: '120px' }
+              ]"
           [data]="popupItems()"
           [enableFilter]="false"
-          tableClasses="report-table"
-          wrapperClasses="table-container"
+          tableClasses="report-table cdp-popup-table"
+          wrapperClasses="table-container cdp-popup-wrap"
           [emptyKey]="popupLoading() ? '' : 'msg.no.records'"
         >
           <ng-template #row let-item>
             <tr>
+            @if (!isSingleDay()) {
+              <td>{{ item.salesDate | dateFormat }}</td>
+            }
             <td>{{ salesNameLabel(item.farmerName) }}</td>
             <td>{{ salesNameLabel(item.custName) }}</td>
             <td>{{ item.flowerType }}</td>
@@ -119,13 +212,13 @@
           </ng-template>
           <ng-template #footer>
             <tr class="report-footer-row">
-              <td colspan="5" class="amount-col">
+              <td [attr.colspan]="isSingleDay() ? 5 : 6" class="amount-col">
                 {{ 'current.day.total.commission.popup.total' | i18n }}
               </td>
               <td class="amount-col">{{ formatCurrency(popupTotal()) }}</td>
             </tr>
             <tr class="report-footer-row rpt-total-row">
-              <td colspan="5" class="amount-col">
+              <td [attr.colspan]="isSingleDay() ? 5 : 6" class="amount-col">
                 {{ ('current.day.total.commission.popup.commission' | i18n).replace('{pct}', commissionConfig.percentLabel()) }}
               </td>
               <td class="amount-col">{{ formatCurrency(popupCommission()) }}</td>

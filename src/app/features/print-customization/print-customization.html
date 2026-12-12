@@ -1,0 +1,466 @@
+<div class="mst-page">
+  <div class="mst-header">
+    <span class="mst-accent"></span>
+    <span class="mst-ring mst-ring-1"></span>
+    <span class="mst-ring mst-ring-2"></span>
+    <span class="material-symbols-rounded mst-glyph">print</span>
+    <div class="mst-header-icon">
+      <span class="material-symbols-rounded">print</span>
+    </div>
+    <div class="mst-header-text">
+      <h2>{{ 'print.customization.title' | i18n }}</h2>
+      <p class="mst-subtitle">{{ 'print.customization.subtitle' | i18n }}</p>
+    </div>
+  </div>
+
+  <div class="pc-layout">
+    <div class="card">
+      <div class="card-body">
+        <form class="master-form" [formGroup]="form" (ngSubmit)="save()">
+          <h4 class="form-title">
+            <span class="material-symbols-rounded mst-card-icon">receipt</span>
+            {{ 'print.paper.size' | i18n }}
+          </h4>
+          <div class="form-row">
+            <div class="form-group form-group-wide">
+              <div
+                class="pc-segmented"
+                role="radiogroup"
+                [attr.aria-label]="'print.paper.size' | i18n"
+                (keydown)="onPickerKeydown($event)"
+              >
+                <button
+                  type="button"
+                  class="pc-segment"
+                  role="radio"
+                  [attr.aria-checked]="form.controls.paperSize.value === '3in'"
+                  [class.selected]="form.controls.paperSize.value === '3in'"
+                  (click)="selectPaperSize('3in')"
+                >
+                  3 {{ 'print.paper.inch' | i18n }}
+                </button>
+                <button
+                  type="button"
+                  class="pc-segment"
+                  role="radio"
+                  [attr.aria-checked]="form.controls.paperSize.value === '4in'"
+                  [class.selected]="form.controls.paperSize.value === '4in'"
+                  (click)="selectPaperSize('4in')"
+                >
+                  4 {{ 'print.paper.inch' | i18n }}
+                </button>
+              </div>
+              <div class="pc-hint">{{ 'print.customization.paper.hint' | i18n }}</div>
+            </div>
+          </div>
+
+          <h4 class="form-title">
+            <span class="material-symbols-rounded mst-card-icon">auto_awesome</span>
+            {{ 'print.customization.section.religion' | i18n }}
+          </h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="religionLogo">{{ 'print.customization.label.religion.logo' | i18n }}</label>
+              <div class="pc-religion-row">
+                <select
+                  id="religionLogo"
+                  class="pc-select"
+                  formControlName="religionLogo"
+                  (change)="onReligionChange()"
+                >
+                  <option value="">{{ 'print.customization.label.religion.none' | i18n }}</option>
+                  @for (religion of religions; track religion.value) {
+                    <option [value]="religion.value">{{ religion.labelKey | i18n }}</option>
+                  }
+                </select>
+                @if (form.controls.religionLogo.value) {
+                  <img
+                    class="pc-religion-preview"
+                    [class.plain]="selectedReligionOutline()"
+                    [src]="selectedReligionDataUri()"
+                    [alt]="'print.customization.symbol.group' | i18n"
+                  />
+                }
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="religionSentence">{{ 'print.customization.label.religion.sentence' | i18n }}</label>
+              <input
+                id="religionSentence"
+                type="text"
+                formControlName="religionSentence"
+                maxlength="1000"
+                [placeholder]="'print.customization.placeholder.religion.sentence' | i18n"
+                [class.invalid]="showError('religionSentence')"
+              />
+              <div class="pc-counter">{{ form.controls.religionSentence.value.length }}/1000</div>
+              @if (showError('religionSentence')) {
+                <div class="field-error">{{ errorText('religionSentence') }}</div>
+              }
+            </div>
+          </div>
+
+          @if (currentSymbols().length > 0) {
+            <div class="pc-picker-block">
+              <div class="pc-picker-label">{{ 'print.customization.symbol.group' | i18n }}</div>
+              <div
+                class="pc-symbol-group"
+                role="radiogroup"
+                [attr.aria-label]="'print.customization.symbol.group' | i18n"
+                (keydown)="onPickerKeydown($event)"
+              >
+                @for (symbol of circledSymbols(); track symbol.key) {
+                  <button
+                    type="button"
+                    class="pc-symbol-tile"
+                    role="radio"
+                    [attr.aria-checked]="symbolSelected(symbol)"
+                    [attr.aria-label]="symbolLabel(symbol)"
+                    [title]="symbolLabel(symbol)"
+                    [class.selected]="symbolSelected(symbol)"
+                    (click)="selectSymbol(symbol)"
+                  >
+                    <img [src]="symbolDataUri(symbol)" alt="" />
+                    @if (symbolSelected(symbol)) {
+                      <span class="pc-tile-check material-symbols-rounded">check_circle</span>
+                    }
+                  </button>
+                }
+                @if (outlinedSymbols().length > 0) {
+                  <div class="pc-symbol-divider">
+                    {{ 'print.customization.symbol.no-circle' | i18n }}
+                  </div>
+                  @for (symbol of outlinedSymbols(); track symbol.key) {
+                    <button
+                      type="button"
+                      class="pc-symbol-tile"
+                      role="radio"
+                      [attr.aria-checked]="symbolSelected(symbol)"
+                      [attr.aria-label]="symbolLabel(symbol)"
+                      [title]="symbolLabel(symbol)"
+                      [class.selected]="symbolSelected(symbol)"
+                      (click)="selectSymbol(symbol)"
+                    >
+                      <img [src]="symbolDataUri(symbol)" alt="" />
+                      @if (symbolSelected(symbol)) {
+                        <span class="pc-tile-check material-symbols-rounded">check_circle</span>
+                      }
+                    </button>
+                  }
+                }
+              </div>
+            </div>
+          }
+
+          <h4 class="form-title">
+            <span class="material-symbols-rounded mst-card-icon">palette</span>
+            {{ 'print.customization.section.logo' | i18n }}
+          </h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="shopLogoText">{{ 'print.customization.label.shop.logo' | i18n }}</label>
+              <input
+                id="shopLogoText"
+                type="text"
+                formControlName="shopLogoText"
+                maxlength="5"
+                autocomplete="off"
+                [class.invalid]="showError('shopLogoText')"
+              />
+              <div class="pc-hint">{{ 'print.customization.label.shop.logo.hint' | i18n }}</div>
+              @if (showError('shopLogoText')) {
+                <div class="field-error">{{ errorText('shopLogoText') }}</div>
+              }
+            </div>
+            <div class="form-group">
+              <label>{{ 'print.customization.label.shop.logo.preview' | i18n }}</label>
+              <div class="pc-logo-preview-row">
+                @if (logoPreviewDataUri()) {
+                  <img [class]="previewLogoClass()" [src]="logoPreviewDataUri()" alt="" />
+                } @else {
+                  <div class="pc-logo-placeholder">
+                    {{ 'print.customization.label.shop.logo.hint' | i18n }}
+                  </div>
+                }
+                <button
+                  type="button"
+                  class="pc-bw-toggle"
+                  [class.active]="monoPreview()"
+                  [attr.aria-pressed]="monoPreview()"
+                  (click)="toggleMonoPreview()"
+                >
+                  <span class="material-symbols-rounded">contrast</span>
+                  {{ 'print.customization.logo.bw' | i18n }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pc-picker-block">
+            <div class="pc-picker-label">{{ 'print.customization.logo.emblem' | i18n }}</div>
+            <div
+              class="pc-emblem-group"
+              role="radiogroup"
+              [attr.aria-label]="'print.customization.logo.emblem' | i18n"
+              (keydown)="onPickerKeydown($event)"
+            >
+              @for (emblem of emblems; track emblem.key) {
+                <button
+                  type="button"
+                  class="pc-emblem-tile"
+                  role="radio"
+                  [attr.aria-checked]="form.controls.shopLogoEmblem.value === emblem.key"
+                  [attr.aria-label]="emblem.nameKey | i18n"
+                  [title]="emblem.nameKey | i18n"
+                  [class.selected]="form.controls.shopLogoEmblem.value === emblem.key"
+                  (click)="selectEmblem(emblem)"
+                >
+                  <img [src]="emblemDataUri(emblem)" alt="" />
+                  @if (form.controls.shopLogoEmblem.value === emblem.key) {
+                    <span class="pc-tile-check material-symbols-rounded">check_circle</span>
+                  }
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="pc-logo-options-row">
+            <div class="pc-picker-block">
+              <div class="pc-picker-label">{{ 'print.customization.logo.colour' | i18n }}</div>
+              <div
+                class="pc-swatch-group"
+                role="radiogroup"
+                [attr.aria-label]="'print.customization.logo.colour' | i18n"
+                (keydown)="onPickerKeydown($event)"
+              >
+                @for (palette of palettes; track palette.key) {
+                  <button
+                    type="button"
+                    class="pc-swatch"
+                    role="radio"
+                    [attr.aria-checked]="form.controls.shopLogoPalette.value === palette.key"
+                    [attr.aria-label]="palette.nameKey | i18n"
+                    [title]="palette.nameKey | i18n"
+                    [class.selected]="form.controls.shopLogoPalette.value === palette.key"
+                    [style.background]="'linear-gradient(135deg,' + palette.primary + ' 0 52%,' + palette.accent + ' 52% 100%)'"
+                    (click)="selectPalette(palette)"
+                  >
+                    @if (form.controls.shopLogoPalette.value === palette.key) {
+                      <span class="material-symbols-rounded">check</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="pc-picker-block">
+              <div class="pc-picker-label">{{ 'print.customization.logo.layout' | i18n }}</div>
+              <div
+                class="pc-segmented"
+                role="radiogroup"
+                [attr.aria-label]="'print.customization.logo.layout' | i18n"
+                (keydown)="onPickerKeydown($event)"
+              >
+                @for (layout of layouts; track layout.key) {
+                  <button
+                    type="button"
+                    class="pc-segment"
+                    role="radio"
+                    [attr.aria-checked]="form.controls.shopLogoLayout.value === layout.key"
+                    [class.selected]="form.controls.shopLogoLayout.value === layout.key"
+                    (click)="selectLayout(layout)"
+                  >
+                    {{ layout.nameKey | i18n }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Emblem position is a Horizontal-only option; Stacked and Badge are unchanged. -->
+          @if (form.controls.shopLogoLayout.value === 'horizontal') {
+            <div class="pc-picker-block">
+              <div class="pc-picker-label">{{ 'print.customization.logo.emblem.position' | i18n }}</div>
+              <div
+                class="pc-segmented"
+                role="radiogroup"
+                [attr.aria-label]="'print.customization.logo.emblem.position' | i18n"
+                (keydown)="onPickerKeydown($event)"
+              >
+                @for (position of emblemPositions; track position.key) {
+                  <button
+                    type="button"
+                    class="pc-segment"
+                    role="radio"
+                    [attr.aria-checked]="form.controls.shopLogoEmblemPosition.value === position.key"
+                    [class.selected]="form.controls.shopLogoEmblemPosition.value === position.key"
+                    (click)="selectEmblemPosition(position.key)"
+                  >
+                    {{ position.nameKey | i18n }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          <h4 class="form-title">
+            <span class="material-symbols-rounded mst-card-icon">storefront</span>
+            {{ 'print.customization.section.details' | i18n }}
+          </h4>
+          <div class="form-row">
+            <div class="form-group form-group-wide">
+              <label for="shopName">
+                {{ 'print.customization.label.shop.name' | i18n }}
+                <span class="required">*</span>
+              </label>
+              <input
+                id="shopName"
+                type="text"
+                formControlName="shopName"
+                maxlength="1000"
+                [class.invalid]="showError('shopName')"
+              />
+              <div class="pc-counter">{{ form.controls.shopName.value.length }}/1000</div>
+              @if (showError('shopName')) {
+                <div class="field-error">{{ errorText('shopName') }}</div>
+              }
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group form-group-wide">
+              <label for="shopAddress">{{ 'print.customization.label.shop.address' | i18n }}</label>
+              <input
+                id="shopAddress"
+                type="text"
+                formControlName="shopAddress"
+                maxlength="1000"
+                [class.invalid]="showError('shopAddress')"
+              />
+              <div class="pc-counter">{{ form.controls.shopAddress.value.length }}/1000</div>
+              @if (showError('shopAddress')) {
+                <div class="field-error">{{ errorText('shopAddress') }}</div>
+              }
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="shopDistrict">{{ 'print.customization.label.shop.district' | i18n }}</label>
+              <input
+                id="shopDistrict"
+                type="text"
+                formControlName="shopDistrict"
+                maxlength="100"
+                [class.invalid]="showError('shopDistrict')"
+              />
+              <div class="pc-counter">{{ form.controls.shopDistrict.value.length }}/100</div>
+              @if (showError('shopDistrict')) {
+                <div class="field-error">{{ errorText('shopDistrict') }}</div>
+              }
+            </div>
+            <div class="form-group">
+              <label for="shopState">{{ 'print.customization.label.shop.state' | i18n }}</label>
+              <input
+                id="shopState"
+                type="text"
+                formControlName="shopState"
+                maxlength="100"
+                [class.invalid]="showError('shopState')"
+              />
+              <div class="pc-counter">{{ form.controls.shopState.value.length }}/100</div>
+              @if (showError('shopState')) {
+                <div class="field-error">{{ errorText('shopState') }}</div>
+              }
+            </div>
+          </div>
+
+          <h4 class="form-title">
+            <span class="material-symbols-rounded mst-card-icon">call</span>
+            {{ 'print.customization.section.contact' | i18n }}
+          </h4>
+          <div class="form-row">
+            <div class="form-group form-group-wide">
+              <label for="mobileNumbers">{{ 'print.customization.label.mobile' | i18n }}</label>
+              <input
+                id="mobileNumbers"
+                type="text"
+                formControlName="mobileNumbers"
+                maxlength="255"
+                [placeholder]="'print.customization.placeholder.mobile' | i18n"
+                [class.invalid]="showError('mobileNumbers')"
+              />
+              <div class="pc-hint">{{ 'print.customization.label.mobile.hint' | i18n }}</div>
+              <div class="pc-counter">{{ mobileCount() }}/{{ maxMobileNumbers }}</div>
+              @if (showError('mobileNumbers')) {
+                <div class="field-error">{{ errorText('mobileNumbers') }}</div>
+              }
+            </div>
+          </div>
+
+          <div class="form-actions pc-actions">
+            <button type="submit" class="pc-action pc-action-primary" [disabled]="saving()">
+              <span class="material-symbols-rounded">save</span>
+              {{ 'print.customization.save' | i18n }}
+            </button>
+            <button type="button" class="pc-action pc-action-secondary" (click)="reset()">
+              <span class="material-symbols-rounded">restart_alt</span>
+              {{ 'print.customization.reset' | i18n }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card pc-preview-card">
+      <div class="card-header pc-preview-header">
+        <h3>
+          <span class="material-symbols-rounded mst-card-icon">receipt_long</span>
+          {{ 'print.customization.preview' | i18n }}
+        </h3>
+        <span class="pc-preview-tag">{{ 'print.customization.preview.hint' | i18n }}</span>
+      </div>
+      <div class="card-body">
+        <div class="pc-preview">
+          @if (form.controls.religionLogo.value) {
+            <img
+              class="pc-preview-religion"
+              [src]="selectedReligionDataUri()"
+              alt=""
+            />
+          }
+          @if (form.controls.religionSentence.value) {
+            <div class="pc-preview-sentence">{{ form.controls.religionSentence.value }}</div>
+          }
+          @if (logoPreviewDataUri()) {
+            <img
+              [class]="'pc-preview-logo pc-preview-logo-' + form.controls.shopLogoLayout.value"
+              [src]="logoPreviewDataUri()"
+              alt=""
+            />
+          }
+          <div class="pc-preview-shop">
+            {{ form.controls.shopName.value || ('print.customization.preview.shop.name' | i18n) }}
+          </div>
+          @if (form.controls.shopAddress.value.trim()) {
+            <div class="pc-preview-line">{{ form.controls.shopAddress.value }}</div>
+          }
+          @if (form.controls.shopDistrict.value.trim()) {
+            <div class="pc-preview-line">{{ form.controls.shopDistrict.value }}</div>
+          }
+          @if (form.controls.shopState.value.trim()) {
+            <div class="pc-preview-line">{{ form.controls.shopState.value }}</div>
+          }
+          @if (previewMobileText()) {
+            <div class="pc-preview-line">{{ previewMobileText() }}</div>
+          }
+          <div class="pc-preview-divider"></div>
+          <div class="pc-preview-meta">
+            <span>{{ 'receipt.bill.no' | i18n }}: 20261206001</span>
+            <span>{{ 'receipt.date' | i18n }}: {{ today | date: 'dd/MM/yyyy' }}</span>
+          </div>
+          <div class="pc-preview-divider"></div>
+          <div class="pc-preview-body">{{ 'print.customization.preview.body' | i18n }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

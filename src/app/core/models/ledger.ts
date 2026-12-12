@@ -36,6 +36,16 @@ export interface LedgerReportRow {
   debitAmt: number;
 }
 
+/**
+ * Ledger detail response. `openingBalance` is the opening carried into the
+ * displayed set; it is only used when `rows` is empty (empty period / no ledger
+ * rows), otherwise the first row already carries it.
+ */
+export interface LedgerDetailData<T> {
+  rows: T[];
+  openingBalance: number;
+}
+
 export interface FarmerSalesItem {
   farmerId: string;
   farmerName: string;
