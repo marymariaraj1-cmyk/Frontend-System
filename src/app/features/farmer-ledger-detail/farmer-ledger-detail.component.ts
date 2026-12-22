@@ -384,27 +384,27 @@ export class FarmerLedgerDetailComponent implements OnInit {
       .map((row, idx) => {
         const base =
           `<tr>` +
-          `<td class="left">${this.escapeHtml(formatDate(row.salesDate))}</td>`;
+          `<td class="left rcpt-date">${this.escapeHtml(formatDate(row.salesDate))}</td>`;
         const body = report
-          ? `<td class="right"><span style="color:#15803d;">${this.formatNum(row.sales)}</span></td>` +
-            `<td class="right"><span style="color:#b91c1c;">${this.formatNum(row.creditAmount)}</span></td>`
-          : `<td class="right">${this.formatNum(row.openingBalance)}</td>` +
-            `<td class="right"><span style="color:#15803d;">${this.formatNum(row.sales)}</span></td>` +
-            `<td class="right"><span style="color:#b91c1c;">${this.formatNum(row.creditAmount)}</span></td>` +
-            `<td class="right">${this.formatNum(row.closingBalance)}</td>`;
+          ? `<td class="right rcpt-amt">${this.formatNumPlain(row.sales)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.creditAmount)}</td>`
+          : `<td class="right rcpt-amt">${this.formatNumPlain(row.openingBalance)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.sales)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.creditAmount)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.closingBalance)}</td>`;
         return base + body + `</tr>`;
       })
       .join('');
 
     const headers = report
-      ? `<th class="left">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.report.col.credit.amt'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.report.col.debit.amt'))}</th>`
-      : `<th class="left">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.col.sales'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.col.received'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.detail.col.closing.balance'))}</th>`;
+      ? `<th class="left rcpt-date">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.report.col.credit.amt'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.report.col.debit.amt'))} (&#8377;)</th>`
+      : `<th class="left rcpt-date">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.col.sales'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.col.received'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.detail.col.closing.balance'))} (&#8377;)</th>`;
 
     const summary = this.summary();
     const openingPrint = summary.openingBalance;
@@ -418,23 +418,22 @@ export class FarmerLedgerDetailComponent implements OnInit {
         : balancePrint > 0
           ? this.i18n.translate('ledger.summary.balance.credit')
           : this.i18n.translate('ledger.summary.balance');
-    const balancePrintColor = balancePrint < 0 ? '#b91c1c' : balancePrint > 0 ? '#15803d' : '#4338ca';
-
     const summaryHtml =
-      `<div style="max-width:420px;margin:10px auto 0;background:#f8fafc;border:1px solid #e0e7ff;border-radius:8px;padding:8px 10px;">` +
-      `<div style="text-align:center;font-weight:700;font-size:8px;color:#4338ca;letter-spacing:0.6px;text-transform:uppercase;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #e0e7ff;">&#9998; ${this.escapeHtml(this.i18n.translate('ledger.summary.title'))}</div>` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#9873; ${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))}</span><strong style="color:#1e293b;">${this.formatNum(openingPrint)}</strong></div>` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#10022; ${this.escapeHtml(this.i18n.translate('ledger.summary.flower.credit.sale'))}</span><strong style="color:#15803d;">${this.formatNum(totalSalesPrint)}</strong></div>` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#9673; ${this.escapeHtml(this.i18n.translate('ledger.summary.debit'))}</span><strong style="color:#b91c1c;">${this.formatNum(totalDebitPrint)}</strong></div>` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin-top:6px;background:#fff;border:1px solid #c7d2fe;border-radius:6px;font-size:9px;font-weight:700;"><span style="color:${balancePrintColor};">&#9670; ${this.escapeHtml(balancePrintLabel)}</span><span style="color:${balancePrintColor};">${this.formatNum(balancePrintAbs)}</span></div>` +
+      `<div style="max-width:420px;margin:10px auto 0;background:#fff;border:1px solid #000;border-radius:0;padding:8px 10px;">` +
+      `<div style="text-align:center;font-weight:700;font-size:9.5pt;letter-spacing:normal;text-transform:uppercase;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #000;">&#9998; ${this.escapeHtml(this.i18n.translate('ledger.summary.title'))}</div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #000;font-size:10.5pt;"><span>&#9873; ${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))}</span><strong style="font-weight:700;">${this.formatNum(openingPrint)}</strong></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #000;font-size:10.5pt;"><span>&#10022; ${this.escapeHtml(this.i18n.translate('ledger.summary.flower.credit.sale'))}</span><strong style="font-weight:700;">${this.formatNum(totalSalesPrint)}</strong></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #000;font-size:10.5pt;"><span>&#9673; ${this.escapeHtml(this.i18n.translate('ledger.summary.debit'))}</span><strong style="font-weight:700;">${this.formatNum(totalDebitPrint)}</strong></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin-top:6px;background:#fff;border:1px solid #000;border-radius:0;font-size:11.5pt;font-weight:700;"><span>&#9670; ${this.escapeHtml(balancePrintLabel)}</span><span>${this.formatNum(balancePrintAbs)}</span></div>` +
       `</div>`;
 
+    const dense = !report; // 5-column view has 4 numeric cols; 3-column report view fits comfortably
     const content =
       `<div class="print-header">` +
       `<h2>${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.title'))}</h2>` +
       `<p>${this.escapeHtml(this.farmerName() || '')}</p>` +
       `</div>` +
-      `<table>` +
+      `<table${dense ? ' class="rcpt-dense-table" data-rcpt-fit="dense"' : ''}>` +
       `<thead><tr>${headers}</tr></thead><tbody>${rowsHtml}</tbody></table>` +
       summaryHtml;
 
@@ -509,20 +508,21 @@ export class FarmerLedgerDetailComponent implements OnInit {
       `<h2>${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.title'))}</h2>` +
       `<p>${this.escapeHtml(this.farmerName() || '')} - ${this.escapeHtml(this.formatDateStr(this.currentSalesDate()))}</p>` +
       `</div>` +
-      `<table>` +
+      `<table class="rcpt-items-compact">` +
       `<thead><tr>` +
       `<th class="left">${this.escapeHtml(this.i18n.translate('report.col.flower.type'))}</th>` +
       `<th class="right">${this.escapeHtml(this.i18n.translate('report.col.weight'))}</th>` +
       `<th class="right">${this.escapeHtml(this.i18n.translate('report.col.price'))}</th>` +
       `<th class="right">${this.escapeHtml(this.i18n.translate('report.col.total'))}</th>` +
       `</tr></thead><tbody>${rowsHtml}</tbody></table>` +
-      `<div class="divider"></div>` +
+      // Line formation (prompt3/4): no line between flower rows; line only at end of flower list (last-row border).
+      // Summary: line after Total YES; after Commission NO; after Net Amount NO; after Debit Amount NO; after Final Total ONE closing line only.
       `<table class="summary-table">` +
-      `<tr><td class="lbl">${this.escapeHtml(this.i18n.translate('farmer.sales.daily.report.detail.total'))}</td><td class="amt">${this.formatNum(fTotal)}</td></tr>` +
+      `<tr class="sum-sep-bottom"><td class="lbl" style="font-weight:700;">${this.escapeHtml(this.i18n.translate('farmer.sales.daily.report.detail.total'))}</td><td class="amt" style="font-weight:700;">${this.formatNum(fTotal)}</td></tr>` +
       `<tr><td class="lbl">${this.escapeHtml(this.i18n.translate('farmer.sales.daily.report.detail.commission').replace('{pct}', this.commissionConfig.percentLabel()))}</td><td class="amt">${this.formatNum(fCommission)}</td></tr>` +
       `<tr><td class="lbl">${this.escapeHtml(this.i18n.translate('farmer.sales.daily.report.detail.net.amount'))}</td><td class="amt">${this.formatNum(fNet)}</td></tr>` +
       `<tr><td class="lbl">${this.escapeHtml(this.i18n.translate('farmer.sales.daily.report.detail.debit.amount'))}${fDebitBreakdown ? ' (' + this.escapeHtml(fDebitBreakdown) + ')' : ''}</td><td class="amt">${this.formatNum(fDebit)}</td></tr>` +
-      `<tr class="final"><td class="lbl">${this.escapeHtml(this.i18n.translate('farmer.sales.daily.report.detail.final.total'))}</td><td class="amt">${this.formatNum(fFinal)}</td></tr>` +
+      `<tr><td class="lbl" style="font-weight:700;font-size:var(--rcpt-final);">${this.escapeHtml(this.i18n.translate('farmer.sales.daily.report.detail.final.total'))}</td><td class="amt" style="font-weight:700;font-size:var(--rcpt-final);">${this.formatNum(fFinal)}</td></tr>` +
       `</table>`;
 
     const result = await this.receipt.output(content, {
@@ -694,6 +694,19 @@ export class FarmerLedgerDetailComponent implements OnInit {
 
   private formatNum(value: number | null | undefined | string): string {
     return formatCurrency(value);
+  }
+
+  /** Plain number for dense ledger print tables (no ₹ prefix), Indian grouping, 2 decimals. */
+  private formatNumPlain(value: number | null | undefined | string): string {
+    const n = Number(value ?? 0);
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.abs(n);
+    const fixed = abs.toFixed(2);
+    const [intPart, decPart] = fixed.split('.');
+    const last3 = intPart.slice(-3);
+    const rest = intPart.slice(0, -3);
+    const grouped = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 : last3;
+    return sign + grouped + '.' + decPart;
   }
 
   private formatDateStr(dateStr: string): string {

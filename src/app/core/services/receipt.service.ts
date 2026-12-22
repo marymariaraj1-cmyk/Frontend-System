@@ -7,12 +7,13 @@ import { RECEIPT_QUOTES } from '../print/receipt-quotes';
 import { buildPrintHeaderHtml } from '../utils/print-header.util';
 import { printHtml } from '../utils/print.util';
 import { AuthService } from './auth.service';
+import { BluetoothPrintService } from './bluetooth-print.service';
 import { ClientProfileService } from './client-profile.service';
 import { I18nService } from './i18n.service';
 import { PaperSize, PaperSizeService } from './paper-size.service';
 import { PrintHeaderService } from './print-header.service';
 
-export type ReceiptFormat = 'pdf' | 'image';
+export type ReceiptFormat = 'pdf' | 'image' | 'bluetooth';
 
 export interface ReceiptPaperSpec {
   pageSize: string;
@@ -37,6 +38,7 @@ export class ReceiptService {
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
   private readonly printHeader = inject(PrintHeaderService);
+  private readonly btPrint = inject(BluetoothPrintService);
 
   spec(): ReceiptPaperSpec {
     return PAPER_SPECS[this.paperSize.size()];
@@ -127,66 +129,141 @@ export class ReceiptService {
     return this.i18n.lang() === 'ta' ? quote.ta : quote.en;
   }
 
+  /**
+   * Print typography (Dec19): single source of truth for all receipt prints
+   * (PDF/Image/Bluetooth). pt units keep the same physical size on 3in/4in.
+   * Old -> New (key elements):
+   *  shop name 14px/700/#000 -> 16pt/700; report title 12px -> 13pt/700;
+   *  party/strong name 8px -> 12.5pt/700; body/table rows 8.5-9px -> 10pt/500;
+   *  table header 8px -> 9.5pt/700; meta/address/mobile 8px/#222 -> 9.5pt/500/#000;
+   *  summary labels/values 8px -> 10.5pt/500; key totals 10px/700 -> 11.5pt/700;
+   *  final total/balance 10px/700 -> 13pt/700; footer 8px/#222 -> 10pt/500/#000;
+   *  quote 7.5px -> 9pt/500 (minimum). Colors all #000, no grey/opacity.
+   *  Font: Courier New/Nirmala/Latha/mono -> Noto Sans, Noto Sans Tamil, sans-serif.
+   */
   styleHtml(spec: ReceiptPaperSpec): string {
     return (
+      this.fontFaceHtml() +
       `<style>` +
+      `:root{` +
+      `--rcpt-font:"Noto Sans","Noto Sans Tamil",sans-serif;` +
+      `--rcpt-color:#000;--rcpt-line:1px solid #000;` +
+      `--rcpt-shop-name:16pt;--rcpt-title:13pt;--rcpt-party:12.5pt;` +
+      `--rcpt-body:10pt;--rcpt-th:9.5pt;--rcpt-meta:9.5pt;` +
+      `--rcpt-summary:10.5pt;--rcpt-total:11.5pt;--rcpt-final:13pt;` +
+      `--rcpt-footer:10pt;--rcpt-min:9pt;` +
+      `}` +
       `@page{size:${spec.pageSize};margin:0;}` +
       `html{margin:0;padding:0;}` +
       `body{margin:0;padding:2mm 1.5mm;width:${spec.bodyWidth};box-sizing:border-box;` +
-      `font-family:"Courier New","Nirmala UI","Latha","Noto Sans Tamil",monospace;font-size:9px;line-height:1.4;color:#000;background:#fff;font-weight:700;}` +
-      `body *{font-weight:700 !important;}` +
-      `.rcpt-shop{text-align:center;border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:4px;}` +
-      `.rcpt-shop h2{font-size:14px;margin:1px 0 2px;font-weight:700;letter-spacing:0.5px;word-break:break-word;}` +
-      `.rcpt-shop p{font-size:8px;margin:1px 0;color:#222;}` +
+      `font-family:var(--rcpt-font);font-size:var(--rcpt-body);line-height:1.35;color:var(--rcpt-color);background:#fff;font-weight:500;` +
+      `font-variant-numeric:tabular-nums;letter-spacing:normal;-webkit-font-smoothing:antialiased;}` +
+      `.rcpt-shop{text-align:center;border-bottom:var(--rcpt-line);padding-bottom:4px;margin-bottom:4px;}` +
+      `.rcpt-shop h2{font-size:var(--rcpt-shop-name);margin:1px 0 2px;font-weight:700;letter-spacing:normal;word-break:break-word;line-height:1.25;}` +
+      `.rcpt-shop p{font-size:var(--rcpt-meta);margin:1px 0;color:#000;font-weight:500;}` +
       `.rcpt-religion-logo{display:block;width:38px;height:38px;object-fit:contain;margin:0 auto 3px;}` +
-      `.rcpt-religion-sentence{font-size:9px;line-height:1.4;margin:0 0 4px;color:#222;word-break:break-word;}` +
+      `.rcpt-religion-sentence{font-size:var(--rcpt-meta);line-height:1.35;margin:0 0 4px;color:#000;word-break:break-word;font-weight:500;}` +
       `.rcpt-shop-logo{display:block;width:46px;height:46px;border-radius:50%;object-fit:contain;margin:2px auto 4px;}` +
       `.rcpt-shop-logo-horizontal{width:auto;height:14mm;max-width:70%;border-radius:0;}` +
       `.rcpt-shop-logo-stacked{width:auto;height:22mm;max-width:70%;border-radius:0;}` +
       `.rcpt-shop-logo-badge{width:46px;height:46px;border-radius:50%;}` +
-      `.rcpt-shop-logo-text{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;letter-spacing:0.5px;line-height:1;text-align:center;}` +
-      `.rcpt-shop-line{font-size:8px;line-height:1.45;margin:1px 0;color:#222;word-break:break-word;}` +
-      `.rcpt-meta{border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:5px;font-size:8px;line-height:1.5;text-align:right;}` +
+      `.rcpt-shop-logo-text{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16pt;letter-spacing:0.5px;line-height:1;text-align:center;}` +
+      `.rcpt-shop-line{font-size:var(--rcpt-meta);line-height:1.35;margin:1px 0;color:#000;word-break:break-word;font-weight:500;}` +
+      `.rcpt-meta{border-bottom:var(--rcpt-line);padding-bottom:4px;margin-bottom:5px;font-size:var(--rcpt-meta);line-height:1.35;text-align:right;font-weight:500;}` +
       `.rcpt-meta span{display:block;}` +
-      `table{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:8.5px;table-layout:fixed;}` +
-      `th,td{padding:3px 2.5px;vertical-align:top;word-wrap:break-word;overflow-wrap:break-word;}` +
-      `th{border-bottom:1.5px solid #000;font-weight:700;font-size:8px;text-transform:uppercase;letter-spacing:0.3px;}` +
+      `table{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:var(--rcpt-body);table-layout:fixed;}` +
+      `th,td{padding:3px 2.5px;vertical-align:top;word-wrap:break-word;overflow-wrap:break-word;color:#000;}` +
+      `th{border-bottom:1.5px solid #000;font-weight:700;font-size:var(--rcpt-th);text-transform:uppercase;letter-spacing:normal;}` +
       `th.left,td.left{text-align:left;}` +
-      `th.right,td.right{text-align:right;}` +
-      `tbody tr{border-top:0.5px dotted #ccc;}` +
+      `th.right,td.right{text-align:right;white-space:nowrap;}` +
+      `tbody tr{border-top:1px solid #000;}` +
       `tbody tr:first-child{border-top:none;}` +
+      /* Detail item tables: no line between flower rows; line only under header and at end of items. */
+      `.rcpt-items-compact tbody tr{border-top:none;}` +
+      `.rcpt-items-compact tbody tr:last-child td{border-bottom:1px solid #000;}` +
+      /* Summary tables: control lines only via explicit sum-* classes (avoid global tbody tr border). */
+      `.summary-table tr{border-top:none !important;border-bottom:none !important;}` +
+      `.summary-table td{border-top:none;border-bottom:none;}` +
       `table:not(.summary-table) th.sno,table:not(.summary-table) td.sno{width:26px;}` +
-      `.divider{border-top:1px solid #000;margin:6px 0;}` +
-      `.rcpt-footer{text-align:center;margin-top:8px;font-size:8px;line-height:1.5;border-top:1px solid #000;padding-top:5px;}` +
-      `.rcpt-quote{font-size:7.5px;line-height:1.4;margin-top:2px;word-break:break-word;}` +
-      `.print-info{margin-bottom:6px;font-size:8px;line-height:1.5;}` +
+      `.divider{border-top:var(--rcpt-line);margin:6px 0;}` +
+      `.rcpt-footer{text-align:center;margin-top:8px;font-size:var(--rcpt-footer);line-height:1.35;border-top:var(--rcpt-line);padding-top:5px;font-weight:500;color:#000;}` +
+      `.rcpt-quote{font-size:var(--rcpt-min);line-height:1.35;margin-top:2px;word-break:break-word;font-weight:500;color:#000;}` +
+      `.print-info{margin-bottom:6px;font-size:var(--rcpt-meta);line-height:1.35;color:#000;}` +
       `.print-info span{display:block;}` +
-      `.print-info strong{font-size:8px;}` +
-      `.print-header{text-align:center;border-bottom:1px solid #000;padding-bottom:5px;margin-bottom:5px;}` +
-      `.print-header h2{font-size:12px;margin:0 0 2px;font-weight:700;letter-spacing:0.5px;}` +
-      `.print-header p{font-size:8px;margin:1px 0;color:#333;}` +
-      `.summary-table{width:100%;border-collapse:collapse;font-size:8px;margin:0 0 4px;}` +
-      `.summary-table td{padding:2px 2px;border:none;}` +
-      `.summary-table td.lbl{width:40%;text-align:left;}` +
-      `.summary-table td.wgt{width:20%;text-align:center;}` +
-      `.summary-table td.amt{width:40%;text-align:right;}` +
-      `.summary-table tr.final td{font-size:10px;font-weight:700;border-top:1px solid #000;padding-top:4px;}` +
-      `.summary-table td.desc{width:46%;text-align:left;font-size:7px;color:#555;}` +
+      `.print-info strong{font-size:var(--rcpt-party);font-weight:700;}` +
+      `.print-header{text-align:center;border-bottom:var(--rcpt-line);padding-bottom:5px;margin-bottom:5px;}` +
+      `.print-header h2{font-size:var(--rcpt-title);margin:0 0 2px;font-weight:700;letter-spacing:normal;color:#000;}` +
+      `.print-header p{font-size:var(--rcpt-meta);margin:1px 0;color:#000;font-weight:500;}` +
+      `.summary-table{width:100%;border-collapse:collapse;font-size:var(--rcpt-summary);margin:0 0 4px;}` +
+      `.summary-table td{padding:3px 4px;border:none;color:#000;}` +
+      `.summary-table td.lbl{width:40%;text-align:left;font-weight:500;}` +
+      `.summary-table td.wgt{width:20%;text-align:center;font-weight:500;white-space:nowrap;}` +
+      `.summary-table td.amt{width:40%;text-align:right;font-weight:500;white-space:nowrap;}` +
+      `.summary-table tr.final td{font-size:var(--rcpt-final);font-weight:700;border-top:1px solid #000;padding-top:4px;}` +
+      `.summary-table tr.sum-sep-top td{border-top:1px solid #000;}` +
+      `.summary-table tr.sum-sep-bottom td{border-bottom:1px solid #000;}` +
+      `.summary-table tr.sum-close td{border-bottom:1px solid #000;}` +
+      `.summary-table td.desc{width:46%;text-align:left;font-size:var(--rcpt-min);color:#000;font-weight:500;}` +
+      /* Dense ledger tables (4+ numeric cols): fit routine may shrink/fallback. */
+      `.rcpt-dense-table{table-layout:fixed;width:100%;}` +
+      `.rcpt-dense-table th,.rcpt-dense-table td{padding:3px 4px;overflow-wrap:break-word;word-break:normal;}` +
+      `.rcpt-dense-table th{vertical-align:bottom;}` +
+      `.rcpt-dense-table td.rcpt-date,.rcpt-dense-table th.rcpt-date{white-space:nowrap;word-break:keep-all;overflow-wrap:normal;}` +
+      `.rcpt-dense-table td.rcpt-amt,.rcpt-dense-table th.rcpt-amt{text-align:right;white-space:nowrap;word-break:keep-all;overflow-wrap:normal;font-variant-numeric:tabular-nums;}` +
+      /* Stacked fallback for dense ledger tables that cannot fit at min size. */
+      `.rcpt-stacked-ledger{margin:0 0 4px;}` +
+      `.rcpt-stacked-row{padding:4px 0;border-bottom:1px solid #000;}` +
+      `.rcpt-stacked-row:last-child{border-bottom:1px solid #000;}` +
+      `.rcpt-stacked-line{display:flex;justify-content:space-between;gap:8px;padding:1px 0;font-size:var(--rcpt-body);line-height:1.35;}` +
+      `.rcpt-stacked-lbl{flex:1 1 auto;min-width:0;text-align:left;font-weight:500;white-space:normal;overflow-wrap:break-word;}` +
+      `.rcpt-stacked-val{flex:0 0 auto;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500;}` +
+      `.rcpt-stacked-date .rcpt-stacked-val,.rcpt-stacked-balance .rcpt-stacked-val{font-weight:700;}` +
+      `.rcpt-stacked-date .rcpt-stacked-lbl,.rcpt-stacked-balance .rcpt-stacked-lbl{font-weight:700;}` +
+      `.rcpt-stacked-total{border-top:1px solid #000;}` +
       `.total-row td{border-top:1px solid #000;padding-top:3px;}` +
-      `.summary-line{margin:8px 0 4px;text-align:right;font-weight:700;font-size:10px;border-top:1px solid #000;padding-top:6px;}` +
-      `.bl-title{font-size:8px;font-weight:700;text-align:center;text-transform:uppercase;letter-spacing:0.4px;margin:6px 0 3px;border-top:1px solid #000;padding-top:5px;}` +
-      `.section-title{font-size:9px;font-weight:700;text-align:center;text-transform:uppercase;letter-spacing:0.4px;margin:6px 0 3px;border-top:1px solid #000;padding-top:5px;}` +
+      `.summary-line{margin:8px 0 4px;text-align:right;font-weight:700;font-size:var(--rcpt-total);border-top:1px solid #000;padding-top:6px;color:#000;}` +
+      `.bl-title{font-size:var(--rcpt-th);font-weight:700;text-align:center;text-transform:uppercase;letter-spacing:normal;margin:6px 0 3px;border-top:1px solid #000;padding-top:5px;color:#000;}` +
+      `.section-title{font-size:var(--rcpt-summary);font-weight:700;text-align:center;text-transform:uppercase;letter-spacing:normal;margin:6px 0 3px;border-top:1px solid #000;padding-top:5px;color:#000;}` +
       `.summary{margin:0 0 4px;}` +
-      `.summary p{display:flex;justify-content:flex-end;gap:8px;margin:2px 0;font-size:8px;line-height:1.4;}` +
-      `.summary p strong{min-width:40px;text-align:right;}` +
-      `.summary .final{font-size:10px;font-weight:700;border-top:1px solid #000;padding-top:4px;margin-top:4px;gap:10px;}` +
+      `.summary p{display:flex;justify-content:flex-end;gap:8px;margin:2px 0;font-size:var(--rcpt-summary);line-height:1.35;font-weight:500;color:#000;}` +
+      `.summary p strong{min-width:40px;text-align:right;white-space:nowrap;}` +
+      `.summary .final{font-size:var(--rcpt-final);font-weight:700;border-top:1px solid #000;padding-top:4px;margin-top:4px;gap:10px;}` +
       `.summary .final strong{min-width:45px;}` +
       `.bl-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:6px;}` +
       `.bl-block{display:block;}` +
-      `.rcpt-total{font-size:10px;font-weight:700;text-align:right;border-top:1px solid #000;padding-top:3px;margin-top:3px;}` +
+      `.rcpt-total{font-size:var(--rcpt-total);font-weight:700;text-align:right;border-top:1px solid #000;padding-top:3px;margin-top:3px;color:#000;}` +
       `@media print{html,body{width:fit-content;margin:0;padding:0;}}` +
       `</style>`
     );
+  }
+
+  private fontFaceHtml(): string {
+    // Self-hosted OFL fonts (public/fonts). Relative URLs resolve via <base href>.
+    return (
+      `<style>` +
+      `@font-face{font-family:'Noto Sans';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/NotoSans-latin-500.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}` +
+      `@font-face{font-family:'Noto Sans';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/NotoSans-latin-700.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}` +
+      `@font-face{font-family:'Noto Sans Tamil';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/NotoSansTamil-tamil-500.woff2') format('woff2');unicode-range:U+0964-0965,U+0B82-0BFA,U+200C-200D,U+20B9,U+25CC;}` +
+      `@font-face{font-family:'Noto Sans Tamil';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/NotoSansTamil-tamil-700.woff2') format('woff2');unicode-range:U+0964-0965,U+0B82-0BFA,U+200C-200D,U+20B9,U+25CC;}` +
+      `</style>`
+    );
+  }
+
+  private async waitForPrintFonts(doc: Document): Promise<void> {
+    try {
+      const fonts: any = (doc as any).fonts;
+      if (!fonts) return;
+      const loads = [
+        fonts.load('500 10pt "Noto Sans"'),
+        fonts.load('700 10pt "Noto Sans"'),
+        fonts.load('500 10pt "Noto Sans Tamil"'),
+        fonts.load('700 10pt "Noto Sans Tamil"'),
+      ];
+      await Promise.allSettled(loads);
+      await fonts.ready;
+    } catch {
+      // continue with fallback fonts
+    }
   }
 
   /** Build the full receipt document (without the auto-print script). */
@@ -211,8 +288,71 @@ export class ReceiptService {
       this.headerHtml(header, profile, billNo, date, time) +
       contentHtml +
       this.footerHtml() +
+      this.denseTableFitScript() +
       `</body></html>`;
     return { doc, billNo };
+  }
+
+  /**
+   * Shared dense-table fit routine (Dec19 prompt2). Runs in print window (PDF)
+   * and is also invoked on the iframe document for Image/Bluetooth capture.
+   * Rules: measure real widths (canvas), shrink 10pt/9.5pt -> floor 8pt/7.5pt,
+   * else fallback to stacked layout. Self-check warns/falls back.
+   */
+  private denseTableFitScript(): string {
+    return `<script>(function(){
+function pxPerPt(){var d=document.createElement('div');d.style.cssText='position:absolute;left:-9999px;height:1pt';document.body.appendChild(d);var p=d.getBoundingClientRect().height||1.333;d.remove();return p;}
+function measureText(text,font){var c=measureText._c||(measureText._c=document.createElement('canvas'));var ctx=c.getContext('2d');ctx.font=font;return ctx.measureText(text||'').width;}
+function fontSpec(style){var cs=style||{};return (cs.fontWeight||'500')+' '+(cs.fontSize||'10pt')+' '+(cs.fontFamily||'"Noto Sans","Noto Sans Tamil",sans-serif');}
+function cellText(el){return (el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();}
+function firstLineWidth(el,style){var t=cellText(el);if(!t) return 0;var font=fontSpec(style);var words=t.split(' ');var max=0;for(var i=0;i<words.length;i++){max=Math.max(max,measureText(words[i],font));}return Math.max(max,measureText(t,font)); /* fallback */}
+function maxWordWidth(el,style){var t=cellText(el);if(!t) return 0;var font=fontSpec(style);var parts=t.split(/\s+/);var max=0;for(var i=0;i<parts.length;i++){max=Math.max(max,measureText(parts[i],font));}return max;}
+function fullWidth(el,style){return measureText(cellText(el),fontSpec(style));}
+function tableFits(table,bodyPt,headPt){var ppp=pxPerPt();var bodyPx=bodyPt*ppp;var headPx=headPt*ppp;var avail=table.parentElement.getBoundingClientRect().width||table.getBoundingClientRect().width;var ths=Array.from(table.querySelectorAll('thead th'));var rows=Array.from(table.querySelectorAll('tbody tr'));
+var cols=ths.map(function(th,i){var hStyle=window.getComputedStyle(th);var hFont=(hStyle.fontWeight||'700')+' '+headPt+'pt '+(hStyle.fontFamily||'"Noto Sans","Noto Sans Tamil",sans-serif');var headerMin=maxWordWidth(th,{fontWeight:'700',fontSize:headPt+'pt',fontFamily:hStyle.fontFamily});
+var maxVal=0; for(var r=0;r<rows.length;r++){var cell=rows[r].children[i]; if(!cell) continue; var cs=window.getComputedStyle(cell); var font=(cs.fontWeight||'500')+' '+bodyPt+'pt '+(cs.fontFamily||'"Noto Sans","Noto Sans Tamil",sans-serif'); maxVal=Math.max(maxVal, measureText(cellText(cell),font));}
+// include total row in tfoot or last marked row
+var tfoot=table.querySelectorAll('tfoot td, tfoot th'); if(tfoot && tfoot[i]){ var csf=window.getComputedStyle(tfoot[i]); maxVal=Math.max(maxVal, measureText(cellText(tfoot[i]), (csf.fontWeight||'700')+' '+bodyPt+'pt '+(csf.fontFamily||'"Noto Sans","Noto Sans Tamil",sans-serif'))); }
+var isDate=th.classList.contains('rcpt-date');
+var pad=8; // 4px each side
+var need=Math.max(headerMin+pad, maxVal+pad, isDate?maxVal+pad:0);
+return {need:need, headerMin:headerMin, maxVal:maxVal, isDate:isDate, th:th};});
+var total=0; for(var i=0;i<cols.length;i++) total+=cols[i].need;
+return {fits: total <= (avail+2), total:total, avail:avail, cols:cols};}
+function applyWidths(table,cols){var ths=Array.from(table.querySelectorAll('thead th')); var total=0; for(var i=0;i<cols.length;i++) total+=cols[i].need; for(var i=0;i<ths.length;i++){ var pct=(cols[i].need/total)*100; ths[i].style.width=pct.toFixed(2)+'%'; ths[i].style.maxWidth=pct.toFixed(2)+'%'; }
+ table.style.tableLayout='fixed'; table.style.width='100%';}
+function setFont(table,bodyPt,headPt){table.style.fontSize=bodyPt+'pt'; Array.from(table.querySelectorAll('thead th')).forEach(function(th){th.style.fontSize=headPt+'pt';}); Array.from(table.querySelectorAll('tbody td, tfoot td')).forEach(function(td){td.style.fontSize=bodyPt+'pt';});}
+function buildStacked(table){var ths=Array.from(table.querySelectorAll('thead th')).map(function(th){return cellText(th).replace(/s*(₹)s*/g,' (₹)').trim();});
+var rows=Array.from(table.querySelectorAll('tbody tr'));
+var wrap=document.createElement('div'); wrap.className='rcpt-stacked-ledger';
+rows.forEach(function(row,idx){var block=document.createElement('div'); block.className='rcpt-stacked-row';
+  var cells=Array.from(row.children);
+  for(var i=0;i<cells.length;i++){ var line=document.createElement('div'); line.className='rcpt-stacked-line'+(i===0?' rcpt-stacked-date':'')+(i===cells.length-1?' rcpt-stacked-balance':'');
+    var lbl=document.createElement('span'); lbl.className='rcpt-stacked-lbl'; lbl.textContent=ths[i]||'';
+    var val=document.createElement('span'); val.className='rcpt-stacked-val'; val.textContent=cellText(cells[i]);
+    line.appendChild(lbl); line.appendChild(val); block.appendChild(line);
+  }
+  wrap.appendChild(block);
+});
+var tfoot=table.querySelector('tfoot tr'); if(tfoot){ var block=document.createElement('div'); block.className='rcpt-stacked-row rcpt-stacked-total'; var cells=Array.from(tfoot.children); for(var i=0;i<cells.length;i++){ var line=document.createElement('div'); line.className='rcpt-stacked-line'+(i===cells.length-1?' rcpt-stacked-balance':''); var lbl=document.createElement('span'); lbl.className='rcpt-stacked-lbl'; lbl.textContent=ths[i]||''; var val=document.createElement('span'); val.className='rcpt-stacked-val'; val.textContent=cellText(cells[i]); line.appendChild(lbl); line.appendChild(val); block.appendChild(line);} wrap.appendChild(block);} 
+return wrap;}
+function checkOverflow(table){var ok=true; Array.from(table.querySelectorAll('th,td')).forEach(function(cell){ if(cell.scrollWidth > cell.clientWidth + 2) ok=false; }); return ok;}
+function fitOne(table){if(table.dataset.rcptFitDone) return table.dataset.rcptFitDone; var bodyPt=10, headPt=9.5; var chosen='table'; var res=null;
+  for(var step=0; step<=4; step++){ bodyPt=10-step*0.5; headPt=+(9.5-step*0.5).toFixed(1); if(bodyPt<8) {bodyPt=8; headPt=7.5;} setFont(table,bodyPt,headPt); res=tableFits(table,bodyPt,headPt); if(res.fits){ applyWidths(table,res.cols); break; } if(bodyPt===8) break; }
+  if(!res || !res.fits){ // fallback stacked
+    var stacked=buildStacked(table); table.style.display='none'; table.parentNode.insertBefore(stacked, table.nextSibling); chosen='stacked';
+  } else {
+    // self-check
+    var ok=checkOverflow(table);
+    if(!ok){ var stacked=buildStacked(table); table.style.display='none'; table.parentNode.insertBefore(stacked, table.nextSibling); chosen='stacked(fallback-overflow)'; }
+  }
+  table.dataset.rcptFitDone=chosen; console.log('[rcpt-fit] table='+ (table.getAttribute('data-rcpt-fit')||'dense') +' width='+Math.round((res&&res.avail)||0)+'px chosen='+chosen+' bodyPt='+bodyPt+' headPt='+headPt);
+  return chosen;
+}
+function run(){ try{ var tables=Array.from(document.querySelectorAll('table.rcpt-dense-table[data-rcpt-fit]')); tables.forEach(fitOne); } catch(e){ console.warn('[rcpt-fit] error', e); } }
+window.__rcptFitDenseTables=run;
+if(document.fonts && document.fonts.ready){ document.fonts.ready.then(function(){ setTimeout(run,30); }); } else { setTimeout(run,60); }
+})();</script>`;
   }
 
   /**
@@ -235,13 +375,49 @@ export class ReceiptService {
           ? { status: 'ok', message: '' }
           : { status: 'blocked', message: this.i18n.translate('sales.error.print.blocked') };
       }
+      if (opts.format === 'bluetooth') {
+        return this.outputBluetooth(doc, spec, opts.title);
+      }
       return this.openImage(doc, spec, opts.title, `${opts.fileBase}-${billNo}.png`);
     } catch {
       return { status: 'error', message: this.i18n.translate('receipt.image.failed') };
     }
   }
 
-  private async renderCanvas(docHtml: string, spec: ReceiptPaperSpec): Promise<HTMLCanvasElement> {
+  private async outputBluetooth(
+    docHtml: string,
+    spec: ReceiptPaperSpec,
+    title: string,
+  ): Promise<ReceiptOutput> {
+    try {
+      const widthDots = this.btPrint.effectiveWidthDots();
+      const canvas = await this.renderCanvas(docHtml, spec, 2, widthDots);
+      const { sendCanvasAsBluetoothJob } = await import('./bluetooth-print.runtime');
+      return await sendCanvasAsBluetoothJob({
+        canvas,
+        widthDots,
+        title,
+        labels: {
+          preparing: this.i18n.translate('print.bluetooth.preparing'),
+          sending: this.i18n.translate('print.bluetooth.sending'),
+          failed: this.i18n.translate('print.bluetooth.error.prepare'),
+          appMissing: this.i18n.translate('print.bluetooth.error.app'),
+          openApp: this.i18n.translate('print.bluetooth.help.open.app'),
+          openStore: this.i18n.translate('print.bluetooth.help.open.store'),
+        },
+        playStoreUrl: this.btPrint.getPlayStoreUrl(),
+      });
+    } catch {
+      return { status: 'error', message: this.i18n.translate('print.bluetooth.error.prepare') };
+    }
+  }
+
+  async renderCanvas(
+    docHtml: string,
+    spec: ReceiptPaperSpec,
+    scale = 2,
+    targetWidthDots?: number,
+  ): Promise<HTMLCanvasElement> {
     const { default: html2canvas } = await import('html2canvas');
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
@@ -257,6 +433,8 @@ export class ReceiptService {
       frameDoc.open();
       frameDoc.write(docHtml);
       frameDoc.close();
+      // Wait for self-hosted print fonts (Noto Sans / Noto Sans Tamil) before capture.
+      await this.waitForPrintFonts(frameDoc);
       // The custom header may contain SVG logos. Wait for them (and Tamil text)
       // to paint before html2canvas snapshots the document.
       await this.waitForImages(frameDoc);
@@ -266,12 +444,24 @@ export class ReceiptService {
       // Rasterize SVG logos to PNG data URLs at their laid-out size first;
       // browser-print PDF keeps using the original SVG document.
       await this.rasterizeSvgImages(frameDoc);
+      // Run dense-table fit routine (shared) before capture.
+      try {
+        const win = frame.contentWindow as any;
+        if (win && typeof win.__rcptFitDenseTables === 'function') {
+          win.__rcptFitDenseTables();
+        }
+      } catch { /* ignore */ }
       await new Promise((resolve) => setTimeout(resolve, 120));
       const target = frameDoc.body;
       frame.style.height = `${target.scrollHeight}px`;
+      let effectiveScale = scale;
+      if (targetWidthDots && targetWidthDots > 0) {
+        const cssWidth = target.getBoundingClientRect().width || frame.getBoundingClientRect().width || 1;
+        effectiveScale = targetWidthDots / cssWidth;
+      }
       return await html2canvas(target, {
         backgroundColor: '#ffffff',
-        scale: 2,
+        scale: effectiveScale,
         logging: false,
       });
     } finally {

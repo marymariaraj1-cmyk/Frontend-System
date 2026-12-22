@@ -463,4 +463,66 @@
       </div>
     </div>
   </div>
+
+  <div class="card pc-bt-card">
+    <div class="card-header">
+      <h3>
+        <span class="material-symbols-rounded mst-card-icon">bluetooth</span>
+        {{ 'print.bluetooth.settings.title' | i18n }}
+      </h3>
+    </div>
+    <div class="card-body">
+      <div class="pc-bt-grid">
+        <div class="pc-bt-field">
+          <div class="pc-picker-label">{{ 'print.bluetooth.settings.mode' | i18n }}</div>
+          <div class="pc-segmented" role="radiogroup" [attr.aria-label]="'print.bluetooth.settings.mode' | i18n">
+            <button type="button" class="pc-segment" role="radio"
+              [attr.aria-checked]="bt.mode() === 'auto'" [class.selected]="bt.mode() === 'auto'"
+              (click)="setBtMode('auto')">{{ 'print.bluetooth.settings.mode.auto' | i18n }}</button>
+            <button type="button" class="pc-segment" role="radio"
+              [attr.aria-checked]="bt.mode() === 'always'" [class.selected]="bt.mode() === 'always'"
+              (click)="setBtMode('always')">{{ 'print.bluetooth.settings.mode.always' | i18n }}</button>
+            <button type="button" class="pc-segment" role="radio"
+              [attr.aria-checked]="bt.mode() === 'hide'" [class.selected]="bt.mode() === 'hide'"
+              (click)="setBtMode('hide')">{{ 'print.bluetooth.settings.mode.hide' | i18n }}</button>
+          </div>
+          @if (bt.mode() === 'auto' && !bt.isAutoDetectedAndroid()) {
+            <div class="pc-hint pc-bt-note">{{ 'print.bluetooth.settings.note.desktop' | i18n }}</div>
+          }
+        </div>
+
+        <div class="pc-bt-field">
+          <div class="pc-picker-label">{{ 'print.bluetooth.settings.width' | i18n }}</div>
+          <div class="pc-segmented pc-bt-widths" role="radiogroup" [attr.aria-label]="'print.bluetooth.settings.width' | i18n">
+            <button type="button" class="pc-segment" role="radio"
+              [attr.aria-checked]="bt.effectiveWidthDots() === 384" [class.selected]="bt.effectiveWidthDots() === 384"
+              (click)="setBtWidthPreset(384)">{{ 'print.bluetooth.settings.width.58' | i18n }}</button>
+            <button type="button" class="pc-segment" role="radio"
+              [attr.aria-checked]="bt.effectiveWidthDots() === 576" [class.selected]="bt.effectiveWidthDots() === 576"
+              (click)="setBtWidthPreset(576)">{{ 'print.bluetooth.settings.width.80' | i18n }}</button>
+            <button type="button" class="pc-segment" role="radio"
+              [attr.aria-checked]="bt.effectiveWidthDots() === 832" [class.selected]="bt.effectiveWidthDots() === 832"
+              (click)="setBtWidthPreset(832)">{{ 'print.bluetooth.settings.width.104' | i18n }}</button>
+          </div>
+          <div class="pc-bt-custom">
+            <label class="pc-bt-custom-label" for="btWidthCustom">{{ 'print.bluetooth.settings.width.custom' | i18n }}</label>
+            <input id="btWidthCustom" type="number" min="200" max="1000" class="pc-bt-custom-input"
+              [value]="btCustomWidth()" (input)="btCustomWidth.set($any($event.target).value)" (change)="applyBtCustomWidth()" />
+            <span class="pc-hint">{{ 'print.bluetooth.settings.width.custom.hint' | i18n }}</span>
+            @if (bt.widthDotsSetting() !== null) {
+              <button type="button" class="pc-action pc-action-secondary pc-bt-reset-width" (click)="clearBtWidthToDefault()">Auto</button>
+            }
+          </div>
+        </div>
+
+        <div class="pc-bt-field pc-bt-test">
+          <button type="button" class="pc-action pc-action-primary" (click)="testBtPrint()" [disabled]="btTestBusy()">
+            <span class="material-symbols-rounded">bluetooth</span>
+            {{ 'print.bluetooth.settings.test' | i18n }}
+          </button>
+          <div class="pc-hint">{{ 'print.bluetooth.not.supported' | i18n }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>

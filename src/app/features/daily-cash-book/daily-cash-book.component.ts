@@ -274,8 +274,12 @@ export class DailyCashBookComponent implements OnInit {
         }
 
         // Manual amounts always come from the saved table row (blank when none).
+        let droppedInactive = 0;
         if (saved.success && saved.data) {
           this.applySaved(saved.data);
+          // Recalculation refreshes the form against the current field config:
+          // fields deleted (or renamed) since this date was saved are dropped.
+          droppedInactive = this.dropInactiveManualRows();
         } else {
           this.saved.set(null);
           this.remarks.set('');
@@ -296,7 +300,10 @@ export class DailyCashBookComponent implements OnInit {
             blocks.data.farmerExcessDebitNonCashList ?? [],
           );
           this.recalculated.set(true);
-          this.toast.success(this.i18n.translate('dcb.recalculated'));
+          this.toast.success(this.i18n.translate(
+            droppedInactive > 0 ? 'dcb.recalc.dropped' : 'dcb.recalculated',
+            droppedInactive,
+          ));
         } else {
           this.toast.error(blocks.message);
         }
@@ -440,6 +447,32 @@ export class DailyCashBookComponent implements OnInit {
 
   private sumManual(rows: ManualRow[]): number {
     return rows.reduce((sum, row) => sum + num(row.amount), 0);
+  }
+
+  /**
+   * Removes already-saved manual rows whose label is no longer in the field
+   * configuration (a deleted or renamed field). Called only from Recalculate
+   * Live Data: the stored book is not changed until the user saves the date.
+   */
+  private dropInactiveManualRows(): number {
+    let dropped = 0;
+    const keepActive = (rows: ManualRow[], side: 'DEBIT' | 'CREDIT'): ManualRow[] => {
+      const active = new Set(
+        this.configFields()
+          .filter((f) => f.fieldType === side)
+          .map((f) => f.label.trim().toLowerCase()),
+      );
+      return rows.filter((row) => {
+        if (row.removed && !active.has(row.label.trim().toLowerCase())) {
+          dropped++;
+          return false;
+        }
+        return true;
+      });
+    };
+    this.manualDebit.set(keepActive(this.manualDebit(), 'DEBIT'));
+    this.manualCredit.set(keepActive(this.manualCredit(), 'CREDIT'));
+    return dropped;
   }
 
   private toPayload(rows: ManualRow[]): ManualEntryPayload[] {

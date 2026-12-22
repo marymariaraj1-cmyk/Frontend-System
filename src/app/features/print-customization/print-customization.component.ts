@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import {
   AbstractControl,
   FormBuilder,
@@ -46,9 +47,11 @@ import {
   layoutByKey,
   paletteByKey,
 } from '../../core/print/shop-logo';
+import { BluetoothPrintService, BtButtonMode } from '../../core/services/bluetooth-print.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PaperSize, normalizePaperSize } from '../../core/services/paper-size.service';
 import { PrintCustomizationService } from '../../core/services/print-customization.service';
+import { PrintHeaderService } from '../../core/services/print-header.service';
 import { ToastService } from '../../core/services/toast.service';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 
@@ -105,12 +108,16 @@ export class PrintCustomizationComponent implements OnInit {
   private readonly printCustomization = inject(PrintCustomizationService);
   private readonly i18n = inject(I18nService);
   private readonly toast = inject(ToastService);
+  protected readonly bt = inject(BluetoothPrintService);
+  private readonly printHeader = inject(PrintHeaderService);
 
   protected readonly saving = signal(false);
   protected readonly submitted = signal(false);
   protected readonly monoPreview = signal(false);
   protected readonly maxMobileNumbers = MAX_MOBILE_NUMBERS;
   protected readonly today = new Date();
+  protected readonly btTestBusy = signal(false);
+  protected readonly btCustomWidth = signal(String(this.bt.widthDotsSetting() ?? ''));
 
   protected readonly religions = RELIGION_OPTIONS;
   protected readonly emblems = SHOP_EMBLEMS;
@@ -400,6 +407,48 @@ export class PrintCustomizationComponent implements OnInit {
       return this.i18n.translate('print.customization.error.mobile.count');
     }
     return '';
+  }
+
+  protected setBtMode(mode: BtButtonMode): void {
+    this.bt.setMode(mode);
+  }
+
+  protected setBtWidthPreset(dots: number): void {
+    this.bt.setWidthDots(dots);
+    this.btCustomWidth.set(String(dots));
+  }
+
+  protected applyBtCustomWidth(): void {
+    const n = Number(this.btCustomWidth());
+    if (Number.isFinite(n) && n >= 200 && n <= 1000) {
+      this.bt.setWidthDots(Math.round(n));
+      this.btCustomWidth.set(String(Math.round(n)));
+    } else {
+      this.btCustomWidth.set(String(this.bt.effectiveWidthDots()));
+    }
+  }
+
+  protected clearBtWidthToDefault(): void {
+    this.bt.setWidthDots(null);
+    this.btCustomWidth.set('');
+  }
+
+  protected async testBtPrint(): Promise<void> {
+    if (this.btTestBusy()) return;
+    this.btTestBusy.set(true);
+    try {
+      let logo: string | null = null;
+      try {
+        const header = await firstValueFrom(this.printHeader.load(true));
+        logo = (header as any)?.shopLogoDataUri || null;
+      } catch { /* no logo */ }
+      await this.bt.printTest(logo);
+      this.toast.success(this.i18n.translate('print.bluetooth.test.done'));
+    } catch {
+      this.toast.error(this.i18n.translate('print.bluetooth.error.prepare'));
+    } finally {
+      this.btTestBusy.set(false);
+    }
   }
 
   private applyConfig(config: PrintCustomization | null): void {

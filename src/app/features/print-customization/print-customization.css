@@ -182,9 +182,11 @@
   border: 1px dashed var(--sd-border);
   border-radius: var(--sd-radius-md);
   padding: 16px 14px;
-  font-family: 'Courier New', monospace;
-  color: #111;
+  font-family: "Noto Sans", "Noto Sans Tamil", sans-serif;
+  color: #000;
   text-align: center;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
 }
 
 .pc-preview-religion {
@@ -195,9 +197,10 @@
 }
 
 .pc-preview-sentence {
-  font-size: 12px;
+  font-size: 9.5pt;
+  font-weight: 500;
   margin-bottom: 6px;
-  color: #333;
+  color: #000;
   word-break: break-word;
 }
 
@@ -209,22 +212,25 @@
 }
 
 .pc-preview-shop {
-  font-size: 16px;
+  font-size: 16pt;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: normal;
   margin-bottom: 3px;
   word-break: break-word;
+  line-height: 1.25;
+  color: #000;
 }
 
 .pc-preview-line {
-  font-size: 11px;
-  line-height: 1.45;
-  color: #333;
+  font-size: 9.5pt;
+  line-height: 1.35;
+  font-weight: 500;
+  color: #000;
   word-break: break-word;
 }
 
 .pc-preview-divider {
-  border-top: 1px solid #222;
+  border-top: 1px solid #000;
   margin: 8px 0;
 }
 
@@ -233,14 +239,16 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  font-size: 10px;
-  color: #333;
+  font-size: 9.5pt;
+  font-weight: 500;
+  color: #000;
 }
 
 .pc-preview-body {
-  font-size: 10px;
-  color: var(--sd-gray-500);
-  letter-spacing: 0.2px;
+  font-size: 10pt;
+  font-weight: 500;
+  color: #000;
+  letter-spacing: normal;
 }
 
 /* Symbol / emblem / colour / layout pickers (Dec09 prompt) */
@@ -471,3 +479,15 @@
   height: 54px;
   border-radius: 50%;
 }
+
+/* Bluetooth printing card */
+.pc-bt-card { margin-top: 16px; }
+.pc-bt-grid { display: grid; gap: 18px; }
+.pc-bt-field { display: flex; flex-direction: column; gap: 8px; }
+.pc-bt-widths { flex-wrap: wrap; }
+.pc-bt-custom { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.pc-bt-custom-label { font-size: 13px; color: #5b6b79; }
+.pc-bt-custom-input { width: 110px; padding: 8px 10px; border: 1px solid #dbe0e5; border-radius: 8px; font-size: 14px; }
+.pc-bt-reset-width { padding: 6px 10px; }
+.pc-bt-note { color: #7a5a00; }
+.pc-bt-test { align-items: flex-start; }

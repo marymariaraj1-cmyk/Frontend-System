@@ -457,10 +457,10 @@ export class FarmerAccountCheckComponent {
             return '';
           }
           const noteHtml = row.note
-            ? ` <span style="font-size:7px;color:#555;">${this.escapeHtml(row.note)}</span>`
+            ? ` <span style="font-size:9pt;color:#000;">${this.escapeHtml(row.note)}</span>`
             : '';
           const badgeHtml = row.badge
-            ? `<span style="border:1px solid #000;border-radius:6px;padding:0 3px;font-size:7px;">${this.escapeHtml(
+            ? `<span style="border:1px solid #000;border-radius:6px;padding:0 3px;font-size:9pt;">${this.escapeHtml(
                 this.i18n.translate(row.badge === 'debit' ? 'fac.debit' : 'fac.credit'),
               )}</span>&nbsp;`
             : '';
@@ -477,7 +477,7 @@ export class FarmerAccountCheckComponent {
         .join('');
       calcHtml =
         `<div class="divider"></div>` +
-        `<h3 style="font-size:9px;margin:4px 0;">${this.escapeHtml(result.label)}</h3>` +
+        `<h3 style="font-size:10.5pt;font-weight:700;margin:4px 0;color:#000;">${this.escapeHtml(result.label)}</h3>` +
         `<table class="summary-table">${panelRows}</table>`;
     }
 

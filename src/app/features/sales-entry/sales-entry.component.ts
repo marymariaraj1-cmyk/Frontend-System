@@ -611,15 +611,15 @@ export class SalesEntryComponent implements OnInit {
           config.bagCount != null && (config.bagCount as number) > 0 ? String(config.bagCount) : '—';
         bagSideBody +=
           '<div style="margin-bottom:4px;">' +
-          '<div style="font-weight:700; font-size:8px; text-transform:uppercase; letter-spacing:0.3px;">' +
+          '<div style="font-weight:700; font-size:9.5pt; text-transform:uppercase; letter-spacing:normal;">' +
           flowerName +
           '</div>' +
-          '<div style="font-size:7.5px; line-height:1.4;">' +
+          '<div style="font-size:9pt; line-height:1.35;">' +
           t('bag.limit.configured') +
           ': ' +
           configuredDisplay +
           '</div>' +
-          '<div style="font-size:7.5px; line-height:1.4;">' +
+          '<div style="font-size:9pt; line-height:1.35;">' +
           t('bag.limit.sales.count') +
           ': ' +
           salesBagCount +
@@ -628,7 +628,7 @@ export class SalesEntryComponent implements OnInit {
       });
       bagSideHtml =
         '<div style="min-width:90px; max-width:110px; text-align:left; border-left:1px solid #000; padding-left:6px; margin-left:6px;">' +
-        '<div style="font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; text-align:center; margin-bottom:3px;">' +
+        '<div style="font-size:10pt; font-weight:700; text-transform:uppercase; letter-spacing:normal; text-align:center; margin-bottom:3px;">' +
         t('bag.limit.title') +
         '</div>' +
         bagSideBody +
