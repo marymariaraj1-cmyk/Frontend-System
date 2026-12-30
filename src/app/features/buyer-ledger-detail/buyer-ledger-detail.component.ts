@@ -49,6 +49,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
   protected readonly popupTitle = signal('');
   protected readonly popupItems = signal<BuyerSalesItem[]>([]);
   protected readonly currentSalesDate = signal('');
+  protected readonly popupLedgerActive = signal<string | undefined>(undefined);
   protected readonly source = signal<'ledger' | 'report'>('ledger');
   protected readonly showClosed = signal(false);
 
@@ -288,6 +289,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
       return;
     }
     this.currentSalesDate.set(salesDate);
+    this.popupLedgerActive.set(ledgerActive);
     this.popupLoading.set(true);
     this.popupOpen.set(true);
     this.popupTitle.set(
@@ -315,6 +317,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
     this.popupOpen.set(false);
     this.popupItems.set([]);
     this.currentSalesDate.set('');
+    this.popupLedgerActive.set(undefined);
   }
 
   protected onOverlayClick(event: Event): void {
@@ -327,9 +330,18 @@ export class BuyerLedgerDetailComponent implements OnInit {
     return this.popupItems().reduce((sum, item) => sum + (Number(item.price) || 0), 0);
   }
 
-  protected popupDiscount(): number {
+  private selectedPopupRow(): BuyerLedgerDetailRow | undefined {
     const salesDate = this.currentSalesDate();
-    const row = this.rows().find((r) => r.salesDate === salesDate);
+    const active = this.popupLedgerActive();
+    if (active !== undefined && active !== null && active !== '') {
+      const byActive = this.rows().find((r) => r.salesDate === salesDate && r.ledgerActive === active);
+      if (byActive) return byActive;
+    }
+    return this.rows().find((r) => r.salesDate === salesDate);
+  }
+
+  protected popupDiscount(): number {
+    const row = this.selectedPopupRow();
     return row ? Number(row.discount) || 0 : 0;
   }
 
@@ -347,12 +359,12 @@ export class BuyerLedgerDetailComponent implements OnInit {
     const todayPurchase = this.popupTotal();
     const discount = this.popupDiscount();
     const finalTodayPurchase = todayPurchase - discount;
-    const salesDate = this.currentSalesDate();
-    const row = this.rows().find((r) => r.salesDate === salesDate);
+    const row = this.selectedPopupRow();
     const opening = row ? Number(row.openingBalance) || 0 : 0;
     const received = row ? Number(row.cash) || 0 : 0;
-    const total = finalTodayPurchase + opening;
-    const balance = total - received;
+    // Task3: total excludes discount; discount is applied in balance (after Amount Received).
+    const total = todayPurchase + opening;
+    const balance = total - received - discount;
     return {
       todayPurchase,
       discount,
@@ -430,8 +442,8 @@ export class BuyerLedgerDetailComponent implements OnInit {
     const dense = !report; // 5-column view has 4 numeric cols; 3-column report view fits comfortably
     const content =
       `<div class="print-header">` +
-      `<h2>${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
-      `<p>${this.escapeHtml(this.buyerName() || '')}</p>` +
+      `<h2 style="font-size:var(--rcpt-meta);">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
+      `<p style="font-size:var(--rcpt-title);font-weight:700;">${this.escapeHtml(this.buyerName() || '')}</p>` +
       `</div>` +
       `<table${dense ? ' class="rcpt-dense-table" data-rcpt-fit="dense"' : ''}>` +
       `<thead><tr>${headers}</tr></thead><tbody>${rowsHtml}</tbody></table>` +
@@ -478,15 +490,11 @@ export class BuyerLedgerDetailComponent implements OnInit {
 
     const summaryRows =
       // Prompt3/4 line formation: end-of-items line comes from rcpt-items-compact last-row border (no extra top border here).
-      // After Today's Purchase YES; Discount NO; Final Today's Purchase NO; Opening Debit/Balance YES;
-      // Total NO; Credit/Amount Received NO; Balance NO.
+      // Task3: Discount moved below Credit/Amount Received; Total excludes discount, Balance includes discount.
       `<tr>` +
       `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.today.purchase'))}</td>` +
       `<td class="amt">${this.formatNum(s.todayPurchase)}</td></tr>` +
       `<tr class="sum-sep-top">` +
-      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.col.discount'))}</td>` +
-      `<td class="amt">${this.formatNum(s.discount)}</td></tr>` +
-      `<tr>` +
       `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.final.today.purchase'))}</td>` +
       `<td class="amt">${this.formatNum(s.finalTodayPurchase)}</td></tr>` +
       `<tr class="sum-sep-bottom">` +
@@ -499,13 +507,16 @@ export class BuyerLedgerDetailComponent implements OnInit {
       `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.received'))}</td>` +
       `<td class="amt">${this.formatNum(s.received)}</td></tr>` +
       `<tr>` +
+      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.col.discount'))}</td>` +
+      `<td class="amt">${this.formatNum(s.discount)}</td></tr>` +
+      `<tr>` +
       `<td class="lbl" style="text-align:right;font-weight:700;font-size:var(--rcpt-final);">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.balance'))}${balanceBadgeHtml}</td>` +
       `<td class="amt" style="font-weight:700;font-size:var(--rcpt-final);">${this.formatNum(s.balanceAbs)}</td></tr>`;
 
     const content =
       `<div class="print-header">` +
-      `<h2>${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
-      `<p>${this.escapeHtml(this.buyerName() || '')} - ${this.escapeHtml(this.formatDateStr(this.currentSalesDate()))}</p>` +
+      `<h2 style="font-size:var(--rcpt-meta);">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
+      `<p style="font-size:var(--rcpt-title);font-weight:700;">${this.escapeHtml(this.buyerName() || '')} - ${this.escapeHtml(this.formatDateStr(this.currentSalesDate()))}</p>` +
       `</div>` +
       `<table class="rcpt-items-compact">` +
       `<thead><tr>` +

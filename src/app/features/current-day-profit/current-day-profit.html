@@ -99,14 +99,25 @@
       @if (periodLabel()) {
         <span class="rpt-period">{{ periodLabel() }}</span>
       }
-      @if (rows().length > 0) {
-        <span class="rpt-count">{{ rows().length }}</span>
+      @if (totalElements() > 0) {
+        <span class="rpt-count">{{ totalElements() }}</span>
       }
     </div>
     <div class="card-body">
+      @if (loadError()) {
+        <div class="rpt-error">
+          <span>{{ loadError() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="retry()">{{ 'common.retry' | i18n }}</button>
+        </div>
+      }
       <app-data-table
         [columns]="columns"
         [data]="rows()"
+        [serverSide]="true"
+        [totalItems]="totalElements()"
+        [pageIndex]="pageIndex()"
+
+        (queryChange)="onQueryChange($event)"
         trackKey="farmerId"
         tableClasses="report-table cdp-main-table"
         wrapperClasses="table-container cdp-main-wrap"
@@ -129,7 +140,7 @@
             <div class="amt-action-cell">
               <span class="rpt-amt chip-commission amt-value">{{ formatCurrency(row.commissionAmt) }}</span>
               <span class="action-slot">
-                <a class="view-link" (click)="openSalesDetail(row.farmerId, row.farmerName)" [attr.title]="'btn.view' | i18n">
+                <a class="view-link" (click)="openSalesDetail(row.farmerId, row.farmerName, row.totalSalesAmt)" [attr.title]="'btn.view' | i18n">
                   <span class="material-symbols-rounded view-icon">visibility</span>
                 </a>
               </span>
@@ -150,7 +161,7 @@
                 <span class="amt-value">{{ formatCurrency(totalCommission(all)) }}</span>
                 <span class="action-slot">
                   @if (all.length > 0) {
-                    <a class="view-link" (click)="openSalesDetail('', '')" [attr.title]="'btn.view' | i18n">
+                    <a class="view-link" (click)="openSalesDetail('', '', totalSales(all))" [attr.title]="'btn.view' | i18n">
                       <span class="material-symbols-rounded view-icon">visibility</span>
                     </a>
                   }
@@ -172,7 +183,18 @@
         <button class="report-popup-close" (click)="closePopup()">&times;</button>
       </div>
       <div class="report-popup-body">
+        @if (popupError()) {
+          <div class="rpt-error">
+            <span>{{ popupError() }}</span>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="retryPopup()">{{ 'common.retry' | i18n }}</button>
+          </div>
+        }
         <app-data-table
+          [serverSide]="true"
+          [totalItems]="popupTotalElements()"
+          [pageIndex]="popupPageIndex()"
+
+          (queryChange)="onPopupQueryChange($event)"
           [columns]="isSingleDay()
             ? [
                 { key: 'farmerName', header: 'current.day.total.commission.popup.col.farmer.name', type: 'text', width: '170px' },
@@ -219,10 +241,33 @@
             </tr>
             <tr class="report-footer-row rpt-total-row">
               <td [attr.colspan]="isSingleDay() ? 5 : 6" class="amount-col">
-                {{ ('current.day.total.commission.popup.commission' | i18n).replace('{pct}', commissionConfig.percentLabel()) }}
+                <span class="popup-commission-label">
+                  <span>{{ 'current.day.total.commission.popup.commission' | i18n }}</span>
+                  <button
+                    type="button"
+                    class="popup-info-btn"
+                    (click)="popupNoteOpen.set(!popupNoteOpen())"
+                    [attr.title]="'current.day.total.commission.popup.info.hint' | i18n"
+                    [attr.aria-label]="'current.day.total.commission.popup.info.hint' | i18n"
+                    [attr.aria-expanded]="popupNoteOpen()"
+                  >
+                    <span class="material-symbols-rounded">info</span>
+                  </button>
+                </span>
               </td>
               <td class="amount-col">{{ formatCurrency(popupCommission()) }}</td>
             </tr>
+            @if (popupNoteOpen()) {
+              <tr class="popup-info-row">
+                <td [attr.colspan]="isSingleDay() ? 6 : 7">
+                  <div class="popup-info-note">
+                    @for (line of popupNoteLines(); track $index) {
+                      <p>{{ line }}</p>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
           </ng-template>
         </app-data-table>
       </div>

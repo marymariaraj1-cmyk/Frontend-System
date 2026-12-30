@@ -430,8 +430,8 @@ export class FarmerLedgerDetailComponent implements OnInit {
     const dense = !report; // 5-column view has 4 numeric cols; 3-column report view fits comfortably
     const content =
       `<div class="print-header">` +
-      `<h2>${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.title'))}</h2>` +
-      `<p>${this.escapeHtml(this.farmerName() || '')}</p>` +
+      `<h2 style="font-size:var(--rcpt-meta);">${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.title'))}</h2>` +
+      `<p style="font-size:var(--rcpt-title);font-weight:700;">${this.escapeHtml(this.farmerName() || '')}</p>` +
       `</div>` +
       `<table${dense ? ' class="rcpt-dense-table" data-rcpt-fit="dense"' : ''}>` +
       `<thead><tr>${headers}</tr></thead><tbody>${rowsHtml}</tbody></table>` +
@@ -505,8 +505,8 @@ export class FarmerLedgerDetailComponent implements OnInit {
 
     const content =
       `<div class="print-header">` +
-      `<h2>${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.title'))}</h2>` +
-      `<p>${this.escapeHtml(this.farmerName() || '')} - ${this.escapeHtml(this.formatDateStr(this.currentSalesDate()))}</p>` +
+      `<h2 style="font-size:var(--rcpt-meta);">${this.escapeHtml(this.i18n.translate('farmer.ledger.detail.title'))}</h2>` +
+      `<p style="font-size:var(--rcpt-title);font-weight:700;">${this.escapeHtml(this.farmerName() || '')} - ${this.escapeHtml(this.formatDateStr(this.currentSalesDate()))}</p>` +
       `</div>` +
       `<table class="rcpt-items-compact">` +
       `<thead><tr>` +

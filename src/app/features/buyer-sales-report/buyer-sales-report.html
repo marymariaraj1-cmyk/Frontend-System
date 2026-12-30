@@ -106,14 +106,25 @@
     <div class="rpt-card-head">
       <span class="rpt-chip material-symbols-rounded">grid_view</span>
       <h3>{{ 'buyer.sales.report.grid.title' | i18n }}</h3>
-      @if (sourceRows().length > 0) {
-        <span class="rpt-count">{{ sourceRows().length }}</span>
+      @if (totalElements() > 0) {
+        <span class="rpt-count">{{ totalElements() }}</span>
       }
     </div>
     <div class="card-body">
+      @if (loadError()) {
+        <div class="rpt-error">
+          <span>{{ loadError() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="retry()">{{ 'common.retry' | i18n }}</button>
+        </div>
+      }
       <app-data-table
         [columns]="gridColumns"
         [data]="sourceRows()"
+        [serverSide]="true"
+        [totalItems]="totalElements()"
+        [pageIndex]="pageIndex()"
+
+        (queryChange)="onQueryChange($event)"
         trackKey="buyerId"
         tableClasses="report-table"
         wrapperClasses="table-container"
@@ -145,7 +156,12 @@
               <td>{{ 'report.total' | i18n }}</td>
               <td class="amount-col"><span class="rpt-amt chip-weight">{{ formatWeightFixed(totalWeight(all)) }}</span></td>
               <td class="amount-col"><span class="rpt-amt chip-discount">{{ formatCurrency(totalDiscount(all)) }}</span></td>
-              <td class="amount-col"><span class="rpt-amt chip-total">{{ formatCurrency(totalAmount(all)) }}</span><span class="view-slot" aria-hidden="true"></span></td>
+              <td class="amount-col">
+                <span class="rpt-amt chip-total">{{ formatCurrency(totalAmount(all)) }}</span>
+                <a class="view-link" (click)="openTotalPopup()" [attr.title]="'btn.view' | i18n">
+                  <span class="material-symbols-rounded view-icon">visibility</span>
+                </a>
+              </td>
             </tr>
           }
         </ng-template>
@@ -162,13 +178,26 @@
         <button class="report-popup-close" (click)="closePopup()">&times;</button>
       </div>
       <div class="report-popup-body">
+        @if (popupLoading()) {
+          <div class="rpt-loader"><div class="rpt-spinner"></div></div>
+        }
+        @if (popupError()) {
+          <div class="rpt-error">
+            <span>{{ popupError() }}</span>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="retryPopup()">{{ 'common.retry' | i18n }}</button>
+          </div>
+        }
         <app-data-table
               [columns]="detailColumns"
+              [serverSide]="popupAll()"
+              [totalItems]="popupTotalElements()"
+              [pageIndex]="popupPageIndex()"
+              (queryChange)="onPopupQueryChange($event)"
               [data]="popupItems()"
               [enableFilter]="false"
               tableClasses="report-table"
               wrapperClasses="table-container"
-              emptyKey="msg.no.records"
+              [emptyKey]="popupAll() && popupLoading() ? '' : 'msg.no.records'"
             >
 <ng-template #row let-item>
               <tr>
@@ -187,9 +216,11 @@
                 </tr>
               </ng-template>
             </app-data-table>
-        <div class="form-actions">
-          <app-receipt-print-buttons [cssClass]="'btn btn-secondary'" (print)="printPopup($event)" />
-        </div>
+        @if (!popupAll()) {
+          <div class="form-actions">
+            <app-receipt-print-buttons [cssClass]="'btn btn-secondary'" (print)="printPopup($event)" />
+          </div>
+        }
       </div>
     </div>
   </div>

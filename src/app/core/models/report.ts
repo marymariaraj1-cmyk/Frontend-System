@@ -18,7 +18,8 @@ export interface FarmerSalesReportRow {
   netAmount: number;
   totalNetAmt: number;
   finalTotal: number;
-  items: FarmerSalesReportItem[];
+  /** Present on the legacy full-report endpoint; omitted by the paged endpoint. */
+  items?: FarmerSalesReportItem[];
   debitBreakdown?: string;
   debitDetails?: number[];
 }
@@ -40,7 +41,37 @@ export interface BuyerSalesReportRow {
   totalWeight: number;
   discount: number;
   totalAmount: number;
-  items: BuyerSalesReportItem[];
+  /** Present on the legacy full-report endpoint; omitted by the paged endpoint. */
+  items?: BuyerSalesReportItem[];
+}
+
+export interface ReportPage<T> {
+  rows: T[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  size: number;
+  totals: Record<string, number>;
+}
+
+export interface FarmerSalesDetail {
+  items: FarmerSalesReportItem[];
+  total: number;
+  commission: number;
+  netAmount: number;
+  debit: number;
+  finalTotal: number;
+  debitBreakdown?: string;
+  debitDetails?: number[];
+}
+
+export interface SalesDetailsPage {
+  rows: CurrentDayProfitSalesDetail[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  size: number;
+  totals: { price?: number; commissionAmt?: number };
 }
 
 export interface CurrentDayProfitRow {

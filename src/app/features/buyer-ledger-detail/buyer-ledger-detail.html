@@ -332,12 +332,6 @@
               </tr>
               <tr class="report-footer-row">
                 <td colspan="4" class="amount-col">
-                  {{ 'buyer.ledger.detail.col.discount' | i18n }}
-                </td>
-                <td class="amount-col">{{ formatCurrency(s.discount) }}</td>
-              </tr>
-              <tr class="report-footer-row">
-                <td colspan="4" class="amount-col">
                   {{ 'buyer.ledger.summary.final.today.purchase' | i18n }}
                 </td>
                 <td class="amount-col">{{ formatCurrency(s.finalTodayPurchase) }}</td>
@@ -359,6 +353,12 @@
                   {{ 'buyer.ledger.summary.received' | i18n }}
                 </td>
                 <td class="amount-col">{{ formatCurrency(s.received) }}</td>
+              </tr>
+              <tr class="report-footer-row">
+                <td colspan="4" class="amount-col">
+                  {{ 'buyer.ledger.detail.col.discount' | i18n }}
+                </td>
+                <td class="amount-col">{{ formatCurrency(s.discount) }}</td>
               </tr>
               <tr class="report-footer-row ledger-summary-total">
                 <td colspan="4" class="amount-col">
