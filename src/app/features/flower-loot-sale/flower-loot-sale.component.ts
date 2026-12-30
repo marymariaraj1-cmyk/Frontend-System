@@ -340,21 +340,45 @@ export class FlowerLootSaleComponent implements OnInit {
     return list.some((entry) => entry.toLowerCase() === value.trim().toLowerCase());
   }
 
-  protected readonly avgRateAll = computed(() => {
-    const rates: number[] = [];
+  protected readonly avgCalculation = computed(() => {
+    const buyerRateParts: string[] = [];
+    let buyerRateSum = 0;
     for (const row of this.buyerRows()) {
-      if (row.rate.trim() !== '' && isDecimal(row.rate)) {
-        const n = parseFloat(row.rate);
+      const rate = row.rate.trim();
+      if (rate !== '' && isDecimal(rate)) {
+        const n = parseFloat(rate);
         if (!Number.isNaN(n)) {
-          rates.push(n);
+          buyerRateParts.push(rate);
+          buyerRateSum += n;
         }
       }
     }
-    if (rates.length === 0) {
-      return 0;
+
+    const farmerQtyParts: string[] = [];
+    let farmerQtySum = 0;
+    for (const row of this.farmerRows()) {
+      const qty = row.qty.trim();
+      if (qty !== '' && isDecimal(qty)) {
+        const n = parseFloat(qty);
+        if (!Number.isNaN(n)) {
+          farmerQtyParts.push(qty);
+          farmerQtySum += n;
+        }
+      }
     }
-    const sum = rates.reduce((a, b) => a + b, 0);
-    return Math.round((sum / rates.length) * 100) / 100;
+
+    const average =
+      buyerRateParts.length > 0 && farmerQtySum > 0
+        ? Math.round((buyerRateSum / farmerQtySum) * 100) / 100
+        : 0;
+
+    return {
+      buyerRateText: buyerRateParts.join(' + '),
+      farmerQtyText: farmerQtyParts.join(' + '),
+      buyerRateSum,
+      farmerQtySum,
+      average,
+    };
   });
 
   protected readonly canCalculate = computed(() => {
@@ -575,15 +599,20 @@ export class FlowerLootSaleComponent implements OnInit {
       this.toast.error(this.i18n.translate('fls.error.date.required'));
       return;
     }
-    if (!this.avgRateAll()) {
+    const calc = this.avgCalculation();
+    if (calc.buyerRateText === '') {
       this.toast.error(this.i18n.translate('fls.error.no.buyer.rates'));
+      return;
+    }
+    if (calc.farmerQtySum <= 0) {
+      this.toast.error(this.i18n.translate('fls.error.no.farmer.qty'));
       return;
     }
     if (this.farmerRows().length === 0) {
       this.toast.error(this.i18n.translate('fls.error.no.farmer.rows'));
       return;
     }
-    this.avgRate.set(this.avgRateAll());
+    this.avgRate.set(calc.average);
     this.avgDialogOpen.set(true);
   }
 
@@ -752,8 +781,14 @@ export class FlowerLootSaleComponent implements OnInit {
           this.saving.set(false);
           if (response.success) {
             this.toast.success(response.message);
+            this.flowerName.set('');
+            this.flowerInvalid.set(false);
             this.buyerRows.set([this.emptyBuyerRow()]);
             this.farmerRows.set([this.emptyFarmerRow()]);
+            this.avgRate.set(0);
+            this.customRate.set('');
+            this.avgDialogOpen.set(false);
+            this.rateDialogOpen.set(false);
           } else {
             this.toast.error(response.message);
           }

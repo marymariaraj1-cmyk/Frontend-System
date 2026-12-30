@@ -17,11 +17,17 @@ export class FlowerLootSaleEditService {
     return this.api.get<SalesMasterData>('/flower-loot-sale-edit/master-data');
   }
 
+  getSlots(flowerName: string, salesDate: string): Observable<ApiResponse<string[]>> {
+    const params = `flowerName=${encodeURIComponent(flowerName)}&salesDate=${encodeURIComponent(salesDate)}`;
+    return this.api.get<string[]>(`/flower-loot-sale-edit/slots?${params}`);
+  }
+
   fetch(
     flowerName: string,
     salesDate: string,
+    saleSlotId: string,
   ): Observable<ApiResponse<FlowerLootSaleEditFetchData>> {
-    const params = `flowerName=${encodeURIComponent(flowerName)}&salesDate=${encodeURIComponent(salesDate)}`;
+    const params = `flowerName=${encodeURIComponent(flowerName)}&salesDate=${encodeURIComponent(salesDate)}&saleSlotId=${encodeURIComponent(saleSlotId)}`;
     return this.api.get<FlowerLootSaleEditFetchData>(`/flower-loot-sale-edit/fetch?${params}`);
   }
 

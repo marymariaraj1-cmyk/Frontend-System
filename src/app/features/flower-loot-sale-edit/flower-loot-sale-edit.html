@@ -28,7 +28,7 @@
             [items]="master().flowers"
             [invalid]="flowerInvalid()"
             [(value)]="flowerName"
-            (onSelect)="flowerName.set($event)"
+            (onSelect)="onFlowerSelected($event)"
             (blur)="validateFlower()"
           />
           @if (flowerInvalid()) {
@@ -37,7 +37,23 @@
         </div>
         <div class="form-group">
           <label for="salesDate">{{ 'sales.date' | i18n }} <span class="required">*</span></label>
-          <input id="salesDate" name="salesDate" type="date" [(ngModel)]="salesDate" required />
+          <input id="salesDate" name="salesDate" type="date" [ngModel]="salesDate()" (ngModelChange)="onSalesDateChange($event)" required />
+        </div>
+        <div class="form-group">
+          <label for="saleSlotId">{{ 'fls.loot.slot' | i18n }} <span class="required">*</span></label>
+          <select
+            id="saleSlotId"
+            name="saleSlotId"
+            class="form-control"
+            [ngModel]="selectedSlotId()"
+            (ngModelChange)="onSlotChange($event)"
+            [disabled]="loadingSlots() || slots().length === 0"
+          >
+            <option value="">{{ loadingSlots() ? ('fls.loot.slot.loading' | i18n) : ('fls.loot.slot.select' | i18n) }}</option>
+            @for (slotId of slots(); track slotId; let i = $index) {
+              <option [value]="slotId">{{ slotLabel(i) }}</option>
+            }
+          </select>
         </div>
         <div class="form-group form-group-actions">
           <button
@@ -58,13 +74,23 @@
     <div class="se-card-head">
       <span class="se-chip se-chip-pink material-symbols-rounded">shopping_cart</span>
       <h3>{{ 'fls.buyer.purchase' | i18n }}</h3>
+      <button
+        type="button"
+        class="btn btn-primary se-add-row-btn"
+        [disabled]="!currentSlotId || saving()"
+        [title]="'fls.edit.add.buyer' | i18n"
+        (click)="addBuyerRow()"
+      >
+        <span class="material-symbols-rounded">add</span>
+        {{ 'btn.add.new' | i18n }}
+      </button>
       <span class="se-head-count">{{ buyerRows().length }}</span>
     </div>
     <div class="card-body">
       <app-data-table
         [columns]="buyerColumns"
         [data]="buyerRows()"
-        trackKey="salesId"
+        trackKey="localKey"
         [enablePagination]="false"
         [enableSort]="false"
         [enableFilter]="false"
@@ -93,7 +119,7 @@
               <td>
                 <app-autocomplete
                   [items]="master().buyers"
-                  [invalid]="row.nameInvalid"
+                        [invalid]="row.nameInvalid"
                   [value]="row.name"
                   (valueChange)="updateBuyerRow(idx, { name: $event, nameInvalid: false }); markEdited('buyer', idx)"
                   (onSelect)="updateBuyerRow(idx, { name: $event, nameInvalid: false }); markEdited('buyer', idx)"
@@ -142,13 +168,15 @@
                 >
                   <span class="material-symbols-rounded">delete</span>
                 </span>
-                <span
-                  class="action-icon edit-row-icon"
-                  [title]="'sales.edit.disable' | i18n"
-                  (click)="toggleRowEdit('buyer', idx)"
-                >
-                  <span class="material-symbols-rounded">lock</span>
-                </span>
+                @if (row.salesId !== null) {
+                  <span
+                    class="action-icon edit-row-icon"
+                    [title]="'sales.edit.disable' | i18n"
+                    (click)="toggleRowEdit('buyer', idx)"
+                  >
+                    <span class="material-symbols-rounded">lock</span>
+                  </span>
+                }
               </td>
             } @else {
               <td><div class="grid-display" style="text-align: right">{{ row.bag }}</div></td>
@@ -198,13 +226,23 @@
     <div class="se-card-head">
       <span class="se-chip se-chip-green material-symbols-rounded">yard</span>
       <h3>{{ 'fls.farmer.sale' | i18n }}</h3>
+      <button
+        type="button"
+        class="btn btn-primary se-add-row-btn"
+        [disabled]="!currentSlotId || saving()"
+        [title]="'fls.edit.add.farmer' | i18n"
+        (click)="addFarmerRow()"
+      >
+        <span class="material-symbols-rounded">add</span>
+        {{ 'btn.add.new' | i18n }}
+      </button>
       <span class="se-head-count">{{ farmerRows().length }}</span>
     </div>
     <div class="card-body">
       <app-data-table
         [columns]="farmerColumns"
         [data]="farmerRows()"
-        trackKey="salesId"
+        trackKey="localKey"
         [enablePagination]="false"
         [enableSort]="false"
         [enableFilter]="false"
@@ -233,7 +271,7 @@
               <td>
                 <app-autocomplete
                   [items]="master().farmers"
-                  [invalid]="row.nameInvalid"
+                        [invalid]="row.nameInvalid"
                   [value]="row.name"
                   (valueChange)="updateFarmerRow(idx, { name: $event, nameInvalid: false }); markEdited('farmer', idx)"
                   (onSelect)="updateFarmerRow(idx, { name: $event, nameInvalid: false }); markEdited('farmer', idx)"
@@ -282,13 +320,15 @@
                 >
                   <span class="material-symbols-rounded">delete</span>
                 </span>
-                <span
-                  class="action-icon edit-row-icon"
-                  [title]="'sales.edit.disable' | i18n"
-                  (click)="toggleRowEdit('farmer', idx)"
-                >
-                  <span class="material-symbols-rounded">lock</span>
-                </span>
+                @if (row.salesId !== null) {
+                  <span
+                    class="action-icon edit-row-icon"
+                    [title]="'sales.edit.disable' | i18n"
+                    (click)="toggleRowEdit('farmer', idx)"
+                  >
+                    <span class="material-symbols-rounded">lock</span>
+                  </span>
+                }
               </td>
             } @else {
               <td><div class="grid-display" style="text-align: right">{{ row.bag }}</div></td>

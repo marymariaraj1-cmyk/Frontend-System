@@ -15,7 +15,8 @@ import { formatWeightFixed, formatWeightTotal, maxWeightDecimalPlaces, roundOff 
 import { formatApiDate, isDecimal } from '../../core/utils/sales.util';
 
 interface EditRow {
-  salesId: number;
+  salesId: number | null;
+  localKey?: string;
   bag: string;
   origBag: string;
   name: string;
@@ -275,10 +276,17 @@ export class FlowerLootSaleEditComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
   protected readonly deleteTarget = signal<EditRow | null>(null);
+  protected readonly deleteSection = signal<'buyer' | 'farmer' | null>(null);
   protected readonly noData = signal(false);
+  protected readonly slots = signal<string[]>([]);
+  protected readonly selectedSlotId = signal('');
+  protected readonly loadingSlots = signal(false);
 
   protected currentFlower = '';
   protected currentDate = '';
+  protected currentSlotId = '';
+  private lastSlotLoadKey = '';
+  private newRowCounter = 0;
 
   ngOnInit(): void {
     this.loadMasterData();
@@ -303,6 +311,105 @@ export class FlowerLootSaleEditComponent implements OnInit {
     if (value !== '') {
       this.flowerInvalid.set(!this.matchesMaster(value, this.master().flowers));
     }
+    this.tryLoadSlots();
+  }
+
+  protected onFlowerNameChange(value: string): void {
+    this.flowerName.set(value);
+    this.flowerInvalid.set(false);
+    this.resetSlotSelection();
+    this.tryLoadSlots();
+  }
+
+  protected onFlowerSelected(value: string): void {
+    this.flowerName.set(value);
+    this.flowerInvalid.set(false);
+    this.resetSlotSelection();
+    this.tryLoadSlots();
+  }
+
+  protected onSalesDateChange(value: string): void {
+    this.salesDate.set(value);
+    this.resetSlotSelection();
+    this.tryLoadSlots();
+  }
+
+  protected onSlotChange(value: string): void {
+    this.selectedSlotId.set(value);
+    this.currentFlower = '';
+    this.currentDate = '';
+    this.currentSlotId = '';
+    this.buyerRows.set([]);
+    this.farmerRows.set([]);
+    this.noData.set(false);
+  }
+
+  protected slotLabel(index: number): string {
+    return `Loot${index + 1}`;
+  }
+
+  private resetSlotSelection(): void {
+    this.slots.set([]);
+    this.selectedSlotId.set('');
+    this.currentFlower = '';
+    this.currentDate = '';
+    this.currentSlotId = '';
+    this.buyerRows.set([]);
+    this.farmerRows.set([]);
+    this.noData.set(false);
+  }
+
+  private tryLoadSlots(): void {
+    const flower = this.flowerName().trim();
+    const date = this.salesDate();
+    if (!flower || !date || !this.matchesMaster(flower, this.master().flowers)) {
+      this.slots.set([]);
+      this.selectedSlotId.set('');
+      return;
+    }
+    this.loadSlots(flower, date);
+  }
+
+  private loadSlots(flower: string, date: string): void {
+    const key = `${flower.toLowerCase()}|${date}`;
+    if (this.loadingSlots() && this.lastSlotLoadKey === key) {
+      return;
+    }
+    this.lastSlotLoadKey = key;
+    this.loadingSlots.set(true);
+    this.flowerLootSaleEditService.getSlots(flower, date).subscribe({
+      next: (response) => {
+        if (this.lastSlotLoadKey !== key) {
+          return;
+        }
+        this.loadingSlots.set(false);
+        if (!response.success) {
+          this.toast.error(response.message);
+          this.slots.set([]);
+          this.selectedSlotId.set('');
+          return;
+        }
+        const slots = response.data ?? [];
+        this.slots.set(slots);
+        if (slots.length === 0) {
+          this.selectedSlotId.set('');
+          this.toast.error(this.i18n.translate('sales.edit.no.rows'));
+        } else {
+          this.selectedSlotId.set(slots[0]);
+        }
+      },
+      error: (error) => {
+        if (this.lastSlotLoadKey !== key) {
+          return;
+        }
+        this.loadingSlots.set(false);
+        this.slots.set([]);
+        this.selectedSlotId.set('');
+        this.toast.error(
+          extractErrorMessage(error, this.i18n.translate('sales.edit.error.fetch.failed')),
+        );
+      },
+    });
   }
 
   protected matchesMaster(value: string, list: string[]): boolean {
@@ -322,12 +429,49 @@ export class FlowerLootSaleEditComponent implements OnInit {
     );
   }
 
+  protected addBuyerRow(): void {
+    if (!this.currentSlotId) {
+      return;
+    }
+    this.noData.set(false);
+    this.buyerRows.update((rows) => [...rows, this.createNewRow()]);
+  }
+
+  protected addFarmerRow(): void {
+    if (!this.currentSlotId) {
+      return;
+    }
+    this.noData.set(false);
+    this.farmerRows.update((rows) => [...rows, this.createNewRow()]);
+  }
+
+  private createNewRow(): EditRow {
+    return {
+      salesId: null,
+      localKey: `new-${++this.newRowCounter}`,
+      bag: '',
+      origBag: '',
+      name: '',
+      origName: '',
+      qty: '',
+      origQty: '',
+      rate: '',
+      origRate: '',
+      amount: '',
+      origAmount: '',
+      enabled: true,
+      edited: true,
+      nameInvalid: false,
+    };
+  }
+
   protected fetchData(): void {
     if (this.fetching()) {
       return;
     }
     const flower = this.flowerName().trim();
     const date = this.salesDate();
+    const slotId = this.selectedSlotId();
 
     if (!flower) {
       this.toast.error(this.i18n.translate('fls.error.flower.required'));
@@ -343,9 +487,13 @@ export class FlowerLootSaleEditComponent implements OnInit {
       this.toast.error(this.i18n.translate('fls.error.date.required'));
       return;
     }
+    if (!slotId) {
+      this.toast.error(this.i18n.translate('fls.error.slot.required'));
+      return;
+    }
 
     this.fetching.set(true);
-    this.flowerLootSaleEditService.fetch(flower, date).subscribe({
+    this.flowerLootSaleEditService.fetch(flower, date, slotId).subscribe({
       next: (response) => {
         this.fetching.set(false);
         if (!response.success) {
@@ -357,6 +505,7 @@ export class FlowerLootSaleEditComponent implements OnInit {
         this.farmerRows.set((data.farmerRows ?? []).map((entry) => this.mapRow(entry)));
         this.currentFlower = flower;
         this.currentDate = date;
+        this.currentSlotId = slotId;
         const empty =
           (data.buyerRows ?? []).length === 0 && (data.farmerRows ?? []).length === 0;
         this.noData.set(empty);
@@ -402,6 +551,9 @@ export class FlowerLootSaleEditComponent implements OnInit {
   protected toggleRowEdit(section: 'buyer' | 'farmer', index: number): void {
     if (section === 'buyer') {
       const row = this.buyerRows()[index];
+      if (row.salesId === null) {
+        return;
+      }
       if (row.enabled) {
         this.disableRowEdit('buyer', index);
       } else {
@@ -409,6 +561,9 @@ export class FlowerLootSaleEditComponent implements OnInit {
       }
     } else {
       const row = this.farmerRows()[index];
+      if (row.salesId === null) {
+        return;
+      }
       if (row.enabled) {
         this.disableRowEdit('farmer', index);
       } else {
@@ -437,6 +592,9 @@ export class FlowerLootSaleEditComponent implements OnInit {
 
   private isEdited(section: 'buyer' | 'farmer', index: number): boolean {
     const row = section === 'buyer' ? this.buyerRows()[index] : this.farmerRows()[index];
+    if (row.salesId === null) {
+      return true;
+    }
     return (
       row.bag !== row.origBag ||
       row.name.trim() !== row.origName.trim() ||
@@ -561,6 +719,7 @@ export class FlowerLootSaleEditComponent implements OnInit {
     this.farmerRows.set([]);
     this.currentFlower = '';
     this.currentDate = '';
+    this.currentSlotId = '';
     this.noData.set(true);
   }
 
@@ -568,11 +727,13 @@ export class FlowerLootSaleEditComponent implements OnInit {
     const row = section === 'buyer' ? this.buyerRows()[index] : this.farmerRows()[index];
     if (row) {
       this.deleteTarget.set(row);
+      this.deleteSection.set(section);
     }
   }
 
   protected closeDelete(): void {
     this.deleteTarget.set(null);
+    this.deleteSection.set(null);
   }
 
   protected onDeleteOverlayClick(event: Event): void {
@@ -584,6 +745,16 @@ export class FlowerLootSaleEditComponent implements OnInit {
   protected confirmDelete(): void {
     const row = this.deleteTarget();
     if (!row || this.deleting()) {
+      return;
+    }
+    if (row.salesId === null) {
+      const section = this.deleteSection();
+      if (section === 'buyer') {
+        this.buyerRows.update((rows) => rows.filter((r) => r !== row));
+      } else if (section === 'farmer') {
+        this.farmerRows.update((rows) => rows.filter((r) => r !== row));
+      }
+      this.closeDelete();
       return;
     }
     this.deleting.set(true);
@@ -632,7 +803,9 @@ export class FlowerLootSaleEditComponent implements OnInit {
       !this.currentFlower ||
       this.currentFlower !== flower ||
       !this.currentDate ||
-      this.currentDate !== date
+      this.currentDate !== date ||
+      !this.currentSlotId ||
+      this.currentSlotId !== this.selectedSlotId()
     ) {
       this.toast.error(this.i18n.translate('sales.edit.error.fetch.first'));
       return;
@@ -684,7 +857,13 @@ export class FlowerLootSaleEditComponent implements OnInit {
 
     this.saving.set(true);
     this.flowerLootSaleEditService
-      .save({ flowerName: flower, salesDate: date, buyerRows: buyerEdits, farmerRows: farmerEdits })
+      .save({
+        flowerName: flower,
+        salesDate: date,
+        saleSlotId: this.currentSlotId,
+        buyerRows: buyerEdits,
+        farmerRows: farmerEdits,
+      })
       .subscribe({
         next: (response) => {
           this.saving.set(false);

@@ -138,7 +138,7 @@ export interface FlowerLootSaveRequest {
 }
 
 export interface FlowerLootSaleEditRow {
-  salesId: number;
+  salesId: number | null;
   bag?: string;
   name: string;
   qty: string;
@@ -149,6 +149,7 @@ export interface FlowerLootSaleEditRow {
 export interface FlowerLootSaleEditFetchData {
   flowerName: string;
   salesDate: string;
+  saleSlotId?: string;
   buyerRows: FlowerLootSaleEditRow[];
   farmerRows: FlowerLootSaleEditRow[];
 }
@@ -156,6 +157,7 @@ export interface FlowerLootSaleEditFetchData {
 export interface FlowerLootSaleEditRequest {
   flowerName: string;
   salesDate: string;
+  saleSlotId: string;
   buyerRows: FlowerLootSaleEditRow[];
   farmerRows: FlowerLootSaleEditRow[];
 }

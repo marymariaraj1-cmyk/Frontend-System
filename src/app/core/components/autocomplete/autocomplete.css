@@ -18,6 +18,10 @@
   margin-top: 2px;
 }
 
+.autocomplete-dropdown-expanded {
+  max-height: 520px;
+}
+
 .autocomplete-item {
   padding: 8px 12px;
   cursor: pointer;

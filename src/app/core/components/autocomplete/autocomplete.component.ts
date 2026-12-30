@@ -2,9 +2,11 @@ import { Component, ElementRef, computed, input, model, output, signal, viewChil
 import { FormsModule } from '@angular/forms';
 
 interface DropdownPosition {
-  top: number;
+  top?: number;
+  bottom?: number;
   left: number;
   width: number;
+  maxHeight?: number;
 }
 
 @Component({
@@ -19,6 +21,7 @@ export class AutocompleteComponent {
   readonly items = input<string[]>([]);
   readonly placeholder = input('');
   readonly invalid = input(false);
+  readonly expanded = input(true);
   readonly onSelect = output<string>();
   readonly blur = output<void>();
   readonly enter = output<void>();
@@ -28,6 +31,7 @@ export class AutocompleteComponent {
   readonly position = signal<DropdownPosition | null>(null);
 
   private readonly wrapper = viewChild.required<ElementRef<HTMLDivElement>>('wrapper');
+  private readonly dropdown = viewChild<ElementRef<HTMLDivElement>>('dropdown');
 
   readonly filtered = computed(() => {
     const query = this.value().trim().toLowerCase();
@@ -61,9 +65,11 @@ export class AutocompleteComponent {
         this.openDropdown();
       }
       this.highlight.set(Math.min(this.highlight() + 1, list.length - 1));
+      this.scrollHighlightedIntoView();
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       this.highlight.set(Math.max(this.highlight() - 1, 0));
+      this.scrollHighlightedIntoView();
     } else if (event.key === 'Enter') {
       if (this.open() && this.highlight() >= 0 && this.highlight() < list.length) {
         event.preventDefault();
@@ -98,9 +104,42 @@ export class AutocompleteComponent {
   private openDropdown(): void {
     const el = this.wrapper().nativeElement;
     const rect = el.getBoundingClientRect();
-    this.position.set({ top: rect.bottom + 2, left: rect.left, width: rect.width });
+    if (this.expanded()) {
+      const padding = 8;
+      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - padding);
+      const spaceAbove = Math.max(0, rect.top - padding);
+      const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(120, Math.min(520, openAbove ? spaceAbove : spaceBelow));
+      this.position.set(
+        openAbove
+          ? { bottom: window.innerHeight - rect.top + 2, left: rect.left, width: rect.width, maxHeight }
+          : { top: rect.bottom + 2, left: rect.left, width: rect.width, maxHeight },
+      );
+    } else {
+      this.position.set({ top: rect.bottom + 2, left: rect.left, width: rect.width });
+    }
     this.open.set(true);
     this.addWindowListeners();
+  }
+
+  private scrollHighlightedIntoView(): void {
+    if (!this.expanded()) {
+      return;
+    }
+    setTimeout(() => {
+      const container = this.dropdown()?.nativeElement;
+      const item = container?.querySelector<HTMLElement>('.autocomplete-item.highlighted');
+      if (!container || !item) {
+        return;
+      }
+      const itemTop = item.offsetTop;
+      const itemBottom = itemTop + item.offsetHeight;
+      if (itemTop < container.scrollTop) {
+        container.scrollTop = itemTop;
+      } else if (itemBottom > container.scrollTop + container.clientHeight) {
+        container.scrollTop = itemBottom - container.clientHeight;
+      }
+    });
   }
 
   private closeDropdown(): void {
@@ -109,7 +148,15 @@ export class AutocompleteComponent {
     this.removeWindowListeners();
   }
 
-  private readonly handleWindowChange = (): void => {
+  private readonly handleWindowChange = (event: Event): void => {
+    if (
+      this.expanded() &&
+      event.type === 'scroll' &&
+      event.target instanceof Node &&
+      this.dropdown()?.nativeElement.contains(event.target)
+    ) {
+      return;
+    }
     this.closeDropdown();
   };
 

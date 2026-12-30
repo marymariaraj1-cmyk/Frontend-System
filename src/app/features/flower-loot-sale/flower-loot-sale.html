@@ -78,7 +78,7 @@
             <td>
               <app-autocomplete
                 [items]="master().buyers"
-                [invalid]="row.buyerInvalid"
+                    [invalid]="row.buyerInvalid"
                 [value]="row.buyerName"
                 (valueChange)="updateBuyerRow(idx, { buyerName: $event, buyerInvalid: false })"
                 (onSelect)="updateBuyerRow(idx, { buyerName: $event, buyerInvalid: false })"
@@ -184,7 +184,7 @@ class="grid-input bag-input"
             <td>
               <app-autocomplete
                 [items]="master().farmers"
-                [invalid]="row.farmerInvalid"
+                    [invalid]="row.farmerInvalid"
                 [value]="row.farmerName"
                 (valueChange)="updateFarmerRow(idx, { farmerName: $event, farmerInvalid: false })"
                 (onSelect)="updateFarmerRow(idx, { farmerName: $event, farmerInvalid: false })"
@@ -275,7 +275,10 @@ class="grid-input"
       </div>
       <div class="report-popup-body">
         <div class="confirm-text">
-          {{ 'fls.avg.rate.confirm' | i18n: formatRateParam(avgRate()) }}
+          {{
+            'fls.avg.rate.confirm'
+              | i18n: avgCalculation().buyerRateText : avgCalculation().farmerQtyText : formatRateParam(avgCalculation().average)
+          }}
         </div>
         <div class="confirm-actions">
           <button type="button" class="btn btn-primary" (click)="useThisRate()">

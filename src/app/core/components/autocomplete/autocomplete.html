@@ -12,10 +12,14 @@
   />
   @if (open() && filtered().length > 0 && position()) {
     <div
+      #dropdown
       class="autocomplete-dropdown"
+      [class.autocomplete-dropdown-expanded]="expanded()"
       [style.top.px]="position()?.top"
+      [style.bottom.px]="position()?.bottom"
       [style.left.px]="position()?.left"
       [style.width.px]="position()?.width"
+      [style.max-height.px]="position()?.maxHeight"
     >
       @for (item of filtered(); track item; let i = $index) {
         <div
