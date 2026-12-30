@@ -19,11 +19,17 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 100%;
 }
 
-/* Opt-in (column.headerWrap) for narrow columns whose header text is too long
-   to fit on one line: lets it wrap instead of overflowing into the next column. */
+/* Label can wrap (needed for Tamil / narrow columns) while sort icon stays beside it. */
+.dt-th-inner > span:not(.material-symbols-rounded):not(.dt-th-icon) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* Opt-in (column.headerWrap) kept for backward compat; wrapping is now default-safe. */
 .dt-th-wrap .dt-th-inner {
   white-space: normal;
   justify-content: flex-end;
@@ -43,6 +49,7 @@
   color: #b8c0e0;
   transition: color 0.15s, opacity 0.15s;
   opacity: 0.8;
+  flex-shrink: 0;
 }
 
 .dt-sortable:hover .dt-sort-icon {

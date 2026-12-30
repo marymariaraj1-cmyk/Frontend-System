@@ -141,6 +141,16 @@
   padding: 18px 0;
 }
 
+.confirm-warn {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 13px;
+}
+
 @media (max-width: 900px) {
   .cfc-panels {
     grid-template-columns: 1fr;

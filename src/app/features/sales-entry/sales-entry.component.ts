@@ -19,7 +19,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { formatCurrency, formatTotalWithPrecision, maxDecimalPlaces } from '../../core/utils/currency-format.util';
 import { formatDate } from '../../core/utils/date.util';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { roundOff } from '../../core/utils/round-off.util';
+import { formatWeight, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
 import { formatApiDate, isDecimal } from '../../core/utils/sales.util';
 
 interface SalesRow {
@@ -154,6 +154,7 @@ export class SalesEntryComponent implements OnInit {
   protected readonly bagConfigs = signal<BagCountConfigRow[]>([]);
 
   protected readonly formatCurrency = formatCurrency;
+  protected readonly formatWeight = formatWeight;
 
   protected readonly bagLimits = computed(() => {
     const farmer = this.farmer().trim();
@@ -192,7 +193,7 @@ export class SalesEntryComponent implements OnInit {
     }
     return {
       bag: String(bag),
-      qty: formatTotalWithPrecision(qty, maxDecimalPlaces(qtyValues)),
+      qty: formatWeightTotal(qty, maxWeightDecimalPlaces(qtyValues)),
       amount: formatTotalWithPrecision(amount, maxDecimalPlaces(amountValues)),
     };
   });
@@ -479,7 +480,7 @@ export class SalesEntryComponent implements OnInit {
         return;
       }
 
-      lineItems.push({ flowerType: flower, bagCount: row.bagCount, totalWeight: weight, price, amount, customerName: customer });
+      lineItems.push({ flowerType: flower, bagCount: row.bagCount?.trim() || undefined, totalWeight: weight, price, amount, customerName: customer });
     }
 
     if (lineItems.length === 0) {
@@ -586,7 +587,7 @@ export class SalesEntryComponent implements OnInit {
         '<tr>' +
         '<td class="left">' + (i + 1) + '</td>' +
         '<td class="left">' + (row.flowerType || '-') + '</td>' +
-        '<td class="right">' + (row.totalWeight || '-') + '</td>' +
+        '<td class="right">' + (row.totalWeight ? this.formatWeight(row.totalWeight) : '-') + '</td>' +
         '<td class="right">' + (row.price || '-') + '</td>' +
         '<td class="right">' + (row.amount || '-') + '</td>' +
         '</tr>';
@@ -610,15 +611,15 @@ export class SalesEntryComponent implements OnInit {
           config.bagCount != null && (config.bagCount as number) > 0 ? String(config.bagCount) : '—';
         bagSideBody +=
           '<div style="margin-bottom:4px;">' +
-          '<div style="font-weight:700; font-size:8px; text-transform:uppercase; letter-spacing:0.3px;">' +
+          '<div style="font-weight:700; font-size:9.5pt; text-transform:uppercase; letter-spacing:normal;">' +
           flowerName +
           '</div>' +
-          '<div style="font-size:7.5px; line-height:1.4;">' +
+          '<div style="font-size:9pt; line-height:1.35;">' +
           t('bag.limit.configured') +
           ': ' +
           configuredDisplay +
           '</div>' +
-          '<div style="font-size:7.5px; line-height:1.4;">' +
+          '<div style="font-size:9pt; line-height:1.35;">' +
           t('bag.limit.sales.count') +
           ': ' +
           salesBagCount +
@@ -627,7 +628,7 @@ export class SalesEntryComponent implements OnInit {
       });
       bagSideHtml =
         '<div style="min-width:90px; max-width:110px; text-align:left; border-left:1px solid #000; padding-left:6px; margin-left:6px;">' +
-        '<div style="font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; text-align:center; margin-bottom:3px;">' +
+        '<div style="font-size:10pt; font-weight:700; text-transform:uppercase; letter-spacing:normal; text-align:center; margin-bottom:3px;">' +
         t('bag.limit.title') +
         '</div>' +
         bagSideBody +
@@ -697,7 +698,7 @@ export class SalesEntryComponent implements OnInit {
 
     rows.forEach((row, i) => {
       lines.push(
-        (i + 1) + '     | ' + (row.flowerType || '-') + ' | ' + (row.totalWeight || '-') + ' | ' +
+        (i + 1) + '     | ' + (row.flowerType || '-') + ' | ' + (row.totalWeight ? this.formatWeight(row.totalWeight) : '-') + ' | ' +
         (row.price || '-') + ' | ' + (row.amount || '-') + ' | ' + (row.customerName || '-'),
       );
     });

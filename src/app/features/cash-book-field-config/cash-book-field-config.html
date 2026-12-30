@@ -113,8 +113,7 @@
                   </button>
                   <button
                     class="icon-btn icon-btn-danger icon-btn-sm"
-                    [disabled]="field.inUse"
-                    [title]="field.inUse ? ('cbcfg.in.use.tooltip' | i18n) : ('btn.delete' | i18n)"
+                    title="{{ 'btn.delete' | i18n }}"
                     (click)="openDelete(field)"
                   >
                     <span class="material-symbols-rounded">delete</span>
@@ -193,8 +192,7 @@
                   </button>
                   <button
                     class="icon-btn icon-btn-danger icon-btn-sm"
-                    [disabled]="field.inUse"
-                    [title]="field.inUse ? ('cbcfg.in.use.tooltip' | i18n) : ('btn.delete' | i18n)"
+                    title="{{ 'btn.delete' | i18n }}"
                     (click)="openDelete(field)"
                   >
                     <span class="material-symbols-rounded">delete</span>
@@ -220,6 +218,11 @@
         </div>
         <div class="report-popup-body">
           <div class="confirm-text">{{ 'cbcfg.delete.confirm' | i18n }}</div>
+          @if (deleteTarget()?.inUse) {
+            <div class="confirm-text confirm-warn">
+              {{ 'cbcfg.delete.confirm.inuse' | i18n : deleteUsedDates() }}
+            </div>
+          }
           <div class="confirm-actions">
             <button class="btn btn-secondary" (click)="closeDelete()">{{ 'btn.cancel' | i18n }}</button>
             <button class="btn btn-danger" [disabled]="deleting()" (click)="confirmDelete()">

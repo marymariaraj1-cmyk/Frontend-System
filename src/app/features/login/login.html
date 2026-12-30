@@ -28,6 +28,7 @@
             placeholder="{{ 'login.username' | i18n }}"
             [(ngModel)]="username"
             autocomplete="username"
+            #usernameInput
           />
         </div>
       </div>
@@ -43,6 +44,7 @@
             placeholder="{{ 'login.password' | i18n }}"
             [(ngModel)]="password"
             autocomplete="current-password"
+            #passwordInput
           />
         </div>
       </div>

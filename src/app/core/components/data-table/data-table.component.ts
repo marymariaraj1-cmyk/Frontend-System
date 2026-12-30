@@ -1,7 +1,9 @@
 import {
   Component,
   ContentChild,
+  EventEmitter,
   Input,
+  Output,
   TemplateRef,
   computed,
   signal,
@@ -35,6 +37,14 @@ export interface DataTableColumn {
   value?: (row: unknown) => unknown;
 }
 
+export interface DataTableServerQuery {
+  page: number;
+  size: number;
+  sortField?: string;
+  sortDir?: DataTableSortDir;
+  filters: Record<string, string>;
+}
+
 interface SortState {
   key: string;
   dir: DataTableSortDir;
@@ -56,6 +66,9 @@ export class DataTableComponent {
 
   @Input({ required: true }) set data(value: unknown[]) {
     this.dataSig.set(value ?? []);
+    if (!this.serverSide) {
+      this.pageSig.set(1);
+    }
   }
 
   @Input() set pageSize(value: number) {
@@ -77,6 +90,17 @@ export class DataTableComponent {
   @Input() trackKey: string | null = null;
   @Input() emptyKey = 'common.no.records';
   @Input() showClearFilters = true;
+  /** When true, the parent owns filtering/sorting/paging. `data` must be the current page only. */
+  @Input() serverSide = false;
+  /** Total filtered rows on the server (used only when serverSide is true). */
+  @Input() totalItems = 0;
+  /** Zero-based page index from the server (used only when serverSide is true). */
+  @Input()
+  set pageIndex(value: number) {
+    const next = Math.max(0, Math.floor(Number(value) || 0));
+    this.pageSig.set(next + 1);
+  }
+  @Output() readonly queryChange = new EventEmitter<DataTableServerQuery>();
 
   @ContentChild('row', { static: true }) rowTemplate?: TemplateRef<unknown>;
   @ContentChild('footer', { static: true }) footerTemplate?: TemplateRef<unknown>;
@@ -91,8 +115,31 @@ export class DataTableComponent {
 
   private readonly debounceTimers: Record<string, unknown> = {};
 
+  private emitQueryIfServer(): void {
+    if (!this.serverSide) {
+      return;
+    }
+    const sort = this.sortSig();
+    const filters: Record<string, string> = {};
+    for (const [k, v] of Object.entries(this.filtersSig())) {
+      if (typeof v === 'string' && v.trim()) {
+        filters[k] = v.trim();
+      }
+    }
+    this.queryChange.emit({
+      page: Math.max(0, this.pageSig() - 1),
+      size: this.pageSizeSig(),
+      sortField: sort?.key,
+      sortDir: sort?.dir,
+      filters,
+    });
+  }
+
   readonly filteredRows = computed(() => {
     const rows = this.dataSig();
+    if (this.serverSide) {
+      return rows;
+    }
     const filters = this.filtersSig();
     const keys = Object.keys(filters);
     if (keys.length === 0) {
@@ -108,6 +155,9 @@ export class DataTableComponent {
   });
 
   readonly sortedRows = computed(() => {
+    if (this.serverSide) {
+      return this.dataSig();
+    }
     const sort = this.sortSig();
     const rows = this.filteredRows();
     if (!sort) {
@@ -124,13 +174,13 @@ export class DataTableComponent {
 
   readonly pageCount = computed(() => {
     const size = this.pageSizeSig();
-    const total = this.sortedRows().length;
+    const total = this.serverSide ? this.totalItems : this.sortedRows().length;
     return Math.max(1, Math.ceil(total / size));
   });
 
   readonly pagedRows = computed(() => {
     const sorted = this.sortedRows();
-    if (!this.enablePagination) {
+    if (!this.enablePagination || this.serverSide) {
       return sorted;
     }
     const size = this.pageSizeSig();
@@ -146,11 +196,12 @@ export class DataTableComponent {
       return false;
     }
     const min = this.pageSizeOptions.length > 0 ? Math.min(...this.pageSizeOptions) : this.pageSizeSig();
-    return this.sortedRows().length > min;
+    const total = this.serverSide ? this.totalItems : this.sortedRows().length;
+    return total > min;
   });
 
   readonly rangeLabel = computed(() => {
-    const total = this.sortedRows().length;
+    const total = this.serverSide ? this.totalItems : this.sortedRows().length;
     if (total === 0) {
       return '';
     }
@@ -158,7 +209,7 @@ export class DataTableComponent {
     const page = Math.min(this.pageSig(), this.pageCount());
     const from = (page - 1) * size + 1;
     const to = Math.min(page * size, total);
-    return `${from}–${to} of ${total}`;
+    return `${from}-${to} of ${total}`;
   });
 
   readonly startIndex = computed(() => {
@@ -167,7 +218,7 @@ export class DataTableComponent {
     return (page - 1) * size;
   });
 
-  readonly visibleCount = computed(() => this.sortedRows().length);
+  readonly visibleCount = computed(() => this.serverSide ? this.totalItems : this.sortedRows().length);
 
   protected readonly pageNumbers = computed<(number | string)[]>(() => {
     const current = Math.min(this.pageSig(), this.pageCount());
@@ -208,13 +259,13 @@ export class DataTableComponent {
     const current = this.sortSig();
     if (!current || current.key !== col.key) {
       this.sortSig.set({ key: col.key, dir: 'asc' });
-      return;
-    }
-    if (current.dir === 'asc') {
+    } else if (current.dir === 'asc') {
       this.sortSig.set({ key: col.key, dir: 'desc' });
-      return;
+    } else {
+      this.sortSig.set(null);
     }
-    this.sortSig.set(null);
+    this.pageSig.set(1);
+    this.emitQueryIfServer();
   }
 
   protected filterActive(col: DataTableColumn): boolean {
@@ -252,6 +303,7 @@ export class DataTableComponent {
       return next;
     });
     this.pageSig.set(1);
+    this.emitQueryIfServer();
   }
 
   protected colAlign(col: DataTableColumn): string | undefined {
@@ -280,33 +332,39 @@ export class DataTableComponent {
         return next;
       });
       this.pageSig.set(1);
+      this.emitQueryIfServer();
     }, 300);
   }
 
   protected clearFilters(): void {
     this.filtersSig.set({});
     this.pageSig.set(1);
+    this.emitQueryIfServer();
   }
 
   protected goFirst(): void {
-    this.pageSig.set(1);
+    if (this.pageSig() !== 1) { this.pageSig.set(1); this.emitQueryIfServer(); }
   }
 
   protected goPrev(): void {
-    this.pageSig.update((p) => Math.max(1, p - 1));
+    const next = Math.max(1, this.pageSig() - 1);
+    if (next !== this.pageSig()) { this.pageSig.set(next); this.emitQueryIfServer(); }
   }
 
   protected goNext(): void {
-    this.pageSig.update((p) => Math.min(this.pageCount(), p + 1));
+    const next = Math.min(this.pageCount(), this.pageSig() + 1);
+    if (next !== this.pageSig()) { this.pageSig.set(next); this.emitQueryIfServer(); }
   }
 
   protected goLast(): void {
-    this.pageSig.set(this.pageCount());
+    const next = this.pageCount();
+    if (next !== this.pageSig()) { this.pageSig.set(next); this.emitQueryIfServer(); }
   }
 
   protected goTo(page: number | string): void {
     if (typeof page === 'number') {
-      this.pageSig.set(Math.min(Math.max(1, page), this.pageCount()));
+      const next = Math.min(Math.max(1, page), this.pageCount());
+      if (next !== this.pageSig()) { this.pageSig.set(next); this.emitQueryIfServer(); }
     }
   }
 
@@ -314,6 +372,7 @@ export class DataTableComponent {
     const select = event.target as HTMLSelectElement;
     this.pageSizeSig.set(Number(select.value));
     this.pageSig.set(1);
+    this.emitQueryIfServer();
   }
 
   private valueOf(row: unknown, col: DataTableColumn): unknown {

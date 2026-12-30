@@ -6,7 +6,6 @@ import { I18nPipe } from '../pipes/i18n.pipe';
 import { AuthService } from '../services/auth.service';
 import { I18nService, Language } from '../services/i18n.service';
 import { LedgerNavService } from '../services/ledger-nav.service';
-import { PaperSize, PaperSizeService } from '../services/paper-size.service';
 
 @Component({
   selector: 'app-layout',
@@ -18,7 +17,6 @@ import { PaperSize, PaperSizeService } from '../services/paper-size.service';
 export class LayoutComponent {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
-  protected readonly paper = inject(PaperSizeService);
 
   private readonly router = inject(Router);
   private readonly ledgerNav = inject(LedgerNavService);
@@ -46,10 +44,6 @@ export class LayoutComponent {
 
   protected switchLang(lang: Language): void {
     this.i18n.switchLang(lang);
-  }
-
-  protected setPaperSize(size: PaperSize): void {
-    this.paper.setSize(size);
   }
 
   protected logout(): void {

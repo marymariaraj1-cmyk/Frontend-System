@@ -2,7 +2,8 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 
-import { CashBookFarmerRow, CashBookRecord } from '../../core/models/daily-cash-book';
+import { CashBookFarmerRow, CashBookPartyRow, CashBookRecord } from '../../core/models/daily-cash-book';
+import { DraggableDirective } from '../../core/directives/draggable.directive';
 import { CashBookFieldConfig } from '../../core/models/cash-book-field-config';
 import { I18nPipe } from '../../core/pipes/i18n.pipe';
 import { CashBookFieldConfigService } from '../../core/services/cash-book-field-config.service';
@@ -13,6 +14,8 @@ import { formatCurrency } from '../../core/utils/currency-format.util';
 import { formatDate } from '../../core/utils/date.util';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { formatApiDate } from '../../core/utils/sales.util';
+
+export type CashBookDetailsPopupType = 'balance' | 'creditBalance' | 'commission' | 'installment';
 
 interface ManualEntryPayload {
   label: string;
@@ -30,7 +33,7 @@ interface ManualRow {
 @Component({
   selector: 'app-daily-cash-book',
   standalone: true,
-  imports: [FormsModule, I18nPipe],
+  imports: [FormsModule, I18nPipe, DraggableDirective],
   templateUrl: './daily-cash-book.html',
   styleUrl: './daily-cash-book.css',
 })
@@ -59,9 +62,20 @@ export class DailyCashBookComponent implements OnInit {
   protected readonly nonCashList = signal<CashBookFarmerRow[]>([]);
 
   protected readonly saved = signal<CashBookRecord | null>(null);
+  protected readonly recalculated = signal(false);
+  protected readonly recalculating = signal(false);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly loaded = signal(false);
+
+  // Auto-calculated field popup (Balance / Commission / Installment breakdown)
+  protected readonly detailsPopupOpen = signal(false);
+  protected readonly detailsPopupLoading = signal(false);
+  protected readonly detailsPopupTitle = signal('');
+  protected readonly detailsPopupSubtitle = signal('');
+  protected readonly detailsPopupRows = signal<CashBookPartyRow[]>([]);
+  protected readonly detailsPopupTotal = signal(0);
+  protected readonly detailsPopupType = signal<CashBookDetailsPopupType>('balance');
 
   private readonly configFields = signal<CashBookFieldConfig[]>([]);
 
@@ -71,6 +85,16 @@ export class DailyCashBookComponent implements OnInit {
 
   protected isToday(): boolean {
     return this.bookDate() === this.todayStr;
+  }
+
+  /** Manual inputs are editable today, or after a live recalculation on a past date. */
+  protected canEditManual(): boolean {
+    return this.isToday() || this.recalculated();
+  }
+
+  /** Today can always be saved; past dates only after a live recalculation. */
+  protected canSave(): boolean {
+    return this.isToday() || this.recalculated();
   }
 
   protected dateLabel(): string {
@@ -128,8 +152,72 @@ export class DailyCashBookComponent implements OnInit {
     return this.leftTotal() - this.rightTotal();
   }
 
+  protected openDetailsPopup(type: CashBookDetailsPopupType): void {
+    const date = this.bookDate();
+    this.detailsPopupType.set(type);
+    this.detailsPopupLoading.set(true);
+    this.detailsPopupOpen.set(true);
+    this.detailsPopupTitle.set(this.i18n.translate(`dcb.popup.${type}.title`));
+    this.detailsPopupSubtitle.set('');
+    this.detailsPopupRows.set([]);
+    this.detailsPopupTotal.set(0);
+    this.service.getDetails(date).subscribe({
+      next: (response) => {
+        this.detailsPopupLoading.set(false);
+        const rows = response.data
+          ? type === 'balance'
+            ? response.data.buyerPurchaseList ?? []
+            : type === 'creditBalance'
+              ? response.data.buyerReceivedList ?? []
+              : type === 'commission'
+                ? response.data.commissionList ?? []
+                : response.data.installmentList ?? []
+          : [];
+        const mapped = (rows ?? []).map((row) => ({
+          name: row?.name ?? '',
+          amount: Number(row?.amount) || 0,
+        }));
+        this.detailsPopupRows.set(mapped);
+        this.detailsPopupTotal.set(mapped.reduce((sum, row) => sum + row.amount, 0));
+        if (type === 'balance') {
+          this.detailsPopupSubtitle.set(this.i18n.translate('dcb.popup.balance.subtitle'));
+        } else if (type === 'creditBalance') {
+          this.detailsPopupSubtitle.set(this.i18n.translate('dcb.popup.creditBalance.subtitle'));
+        } else if (type === 'commission') {
+          this.detailsPopupSubtitle.set(this.i18n.translate('dcb.popup.commission.subtitle'));
+        } else {
+          this.detailsPopupSubtitle.set(this.i18n.translate('dcb.popup.installment.subtitle'));
+        }
+        if (!response.success) {
+          this.detailsPopupRows.set([]);
+          this.toast.error(response.message);
+        }
+      },
+      error: (error) => {
+        this.detailsPopupLoading.set(false);
+        this.detailsPopupRows.set([]);
+        this.toast.error(extractErrorMessage(error, this.i18n.translate('common.load.failed')));
+      },
+    });
+  }
+
+  protected closeDetailsPopup(): void {
+    this.detailsPopupOpen.set(false);
+    this.detailsPopupLoading.set(false);
+    this.detailsPopupTitle.set('');
+    this.detailsPopupSubtitle.set('');
+    this.detailsPopupRows.set([]);
+    this.detailsPopupTotal.set(0);
+  }
+
+  protected onDetailsOverlayClick(event: Event): void {
+    if (event.target === event.currentTarget) {
+      this.closeDetailsPopup();
+    }
+  }
+
   protected save(): void {
-    if (this.saving() || !this.isToday()) {
+    if (this.saving() || !this.canSave()) {
       return;
     }
     this.saving.set(true);
@@ -145,6 +233,10 @@ export class DailyCashBookComponent implements OnInit {
           this.saving.set(false);
           if (response.success && response.data) {
             this.applySaved(response.data);
+            if (!this.isToday()) {
+              // A past-dated book becomes read-only again until the next recalculation.
+              this.recalculated.set(false);
+            }
             this.toast.success(this.i18n.translate('dcb.saved'));
           } else {
             this.toast.error(response.message);
@@ -157,10 +249,77 @@ export class DailyCashBookComponent implements OnInit {
       });
   }
 
+  /**
+   * Re-fetches the live system values for the selected date, reloads the manual
+   * amounts from the saved table row, and unlocks the manual fields + Save button.
+   */
+  protected recalculate(): void {
+    if (this.recalculating() || this.saving()) {
+      return;
+    }
+    const date = this.bookDate();
+    this.recalculating.set(true);
+    forkJoin({
+      config: this.fieldConfigService.list(),
+      blocks: this.service.compute(date),
+      saved: this.service.load(date),
+    }).subscribe({
+      next: ({ config, blocks, saved }) => {
+        this.recalculating.set(false);
+        this.loaded.set(true);
+        if (config.success) {
+          this.configFields.set(config.data ?? []);
+        } else {
+          this.toast.error(config.message);
+        }
+
+        // Manual amounts always come from the saved table row (blank when none).
+        let droppedInactive = 0;
+        if (saved.success && saved.data) {
+          this.applySaved(saved.data);
+          // Recalculation refreshes the form against the current field config:
+          // fields deleted (or renamed) since this date was saved are dropped.
+          droppedInactive = this.dropInactiveManualRows();
+        } else {
+          this.saved.set(null);
+          this.remarks.set('');
+          this.buildManualRows(this.configFields(), null);
+          if (!saved.success) {
+            this.toast.error(saved.message);
+          }
+        }
+
+        // Live system values win over the previously saved snapshot.
+        if (blocks.success && blocks.data) {
+          this.applyBlocks(
+            blocks.data.buyerPurchaseTotal,
+            blocks.data.farmerExcessDebitCashList ?? [],
+            blocks.data.buyerReceivedTotal,
+            blocks.data.commissionTotal,
+            blocks.data.installmentTotal,
+            blocks.data.farmerExcessDebitNonCashList ?? [],
+          );
+          this.recalculated.set(true);
+          this.toast.success(this.i18n.translate(
+            droppedInactive > 0 ? 'dcb.recalc.dropped' : 'dcb.recalculated',
+            droppedInactive,
+          ));
+        } else {
+          this.toast.error(blocks.message);
+        }
+      },
+      error: (error) => {
+        this.recalculating.set(false);
+        this.toast.error(extractErrorMessage(error, this.i18n.translate('common.load.failed')));
+      },
+    });
+  }
+
   private load(): void {
     const date = this.bookDate();
     this.loading.set(true);
     this.loaded.set(false);
+    this.recalculated.set(false);
     if (this.isToday()) {
       forkJoin({
         config: this.fieldConfigService.list(),
@@ -186,7 +345,7 @@ export class DailyCashBookComponent implements OnInit {
           } else {
             this.saved.set(null);
             this.remarks.set('');
-            this.buildManualToday(this.configFields(), null);
+            this.buildManualRows(this.configFields(), null);
           }
           if (!config.success) {
             this.toast.error(config.message);
@@ -214,8 +373,7 @@ export class DailyCashBookComponent implements OnInit {
             this.applySaved(saved.data);
           } else {
             this.saved.set(null);
-            this.manualDebit.set([]);
-            this.manualCredit.set([]);
+            this.buildManualRows(this.configFields(), null);
             this.remarks.set('');
             this.applyBlocks(0, [], 0, 0, 0, []);
             if (!saved.success) {
@@ -262,18 +420,15 @@ export class DailyCashBookComponent implements OnInit {
       record.farmerExcessDebitNonCashList ?? [],
     );
     this.remarks.set(record.remarks ?? '');
-    if (this.isToday()) {
-      this.buildManualToday(this.configFields(), record);
-    } else {
-      this.manualDebit.set(pastRows(record.manualDebitEntries ?? [], this.configFields(), 'DEBIT'));
-      this.manualCredit.set(
-        pastRows(record.manualCreditEntries ?? [], this.configFields(), 'CREDIT'),
-      );
-    }
+    this.buildManualRows(this.configFields(), record);
   }
 
-  /** Today: configured fields in display order, then saved labels that no longer exist. */
-  private buildManualToday(configs: CashBookFieldConfig[], record: CashBookRecord | null): void {
+  /**
+   * Rebuilds every configured manual field from the field configuration and
+   * overlays the saved amounts. Fields with no saved amount stay in the list
+   * as blank rows, so an unfilled field is never skipped after a save.
+   */
+  private buildManualRows(configs: CashBookFieldConfig[], record: CashBookRecord | null): void {
     this.manualDebit.set(
       mergeRows(
         configs.filter((f) => f.fieldType === 'DEBIT'),
@@ -292,6 +447,32 @@ export class DailyCashBookComponent implements OnInit {
 
   private sumManual(rows: ManualRow[]): number {
     return rows.reduce((sum, row) => sum + num(row.amount), 0);
+  }
+
+  /**
+   * Removes already-saved manual rows whose label is no longer in the field
+   * configuration (a deleted or renamed field). Called only from Recalculate
+   * Live Data: the stored book is not changed until the user saves the date.
+   */
+  private dropInactiveManualRows(): number {
+    let dropped = 0;
+    const keepActive = (rows: ManualRow[], side: 'DEBIT' | 'CREDIT'): ManualRow[] => {
+      const active = new Set(
+        this.configFields()
+          .filter((f) => f.fieldType === side)
+          .map((f) => f.label.trim().toLowerCase()),
+      );
+      return rows.filter((row) => {
+        if (row.removed && !active.has(row.label.trim().toLowerCase())) {
+          dropped++;
+          return false;
+        }
+        return true;
+      });
+    };
+    this.manualDebit.set(keepActive(this.manualDebit(), 'DEBIT'));
+    this.manualCredit.set(keepActive(this.manualCredit(), 'CREDIT'));
+    return dropped;
   }
 
   private toPayload(rows: ManualRow[]): ManualEntryPayload[] {
@@ -330,26 +511,6 @@ function mergeRows(
     }
   }
   return rows;
-}
-
-function pastRows(
-  savedEntries: ManualEntryPayload[],
-  configs: CashBookFieldConfig[],
-  side: string,
-): ManualRow[] {
-  return savedEntries.map((entry, idx) => {
-    const normalized = entry.label.trim().toLowerCase();
-    const match = configs.find(
-      (f) => f.fieldType === side && f.label.trim().toLowerCase() === normalized,
-    );
-    return {
-      key: `${side}-past-${idx}-${normalized}`,
-      label: entry.label.trim(),
-      labelTa: match ? match.labelTa : null,
-      amount: strAmount(entry.amount),
-      removed: false,
-    };
-  });
 }
 
 function sanitizeAmount(value: string): string {

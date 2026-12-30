@@ -24,6 +24,22 @@
             <span class="material-symbols-rounded mst-card-icon">storefront</span>
             {{ editing ? ('client.details' | i18n) : ('client.add.title' | i18n) }}
           </h4>
+          @if (!isAdminAccount()) {
+            <div class="form-row">
+              <div class="form-group form-group-wide">
+                <label for="groupId">{{ 'client.group' | i18n }}</label>
+                <select id="groupId" name="groupId" [(ngModel)]="form.groupId">
+                  <option [ngValue]="null">{{ 'client.group.placeholder' | i18n }}</option>
+                  @for (group of groups(); track group.groupId) {
+                    <option [ngValue]="group.groupId">{{ group.groupName }}</option>
+                  }
+                </select>
+                @if (groups().length === 0) {
+                  <small class="field-hint">{{ 'client.group.none' | i18n }}</small>
+                }
+              </div>
+            </div>
+          }
           <div class="form-row">
             <div class="form-group">
               <label for="clientUsername">{{ 'client.username' | i18n }}</label>
@@ -128,6 +144,7 @@
                 <span>{{ row.clientShopName }}</span>
               </div>
             </td>
+            <td>{{ row.groupName || '-' }}</td>
             <td>{{ row.clientContactNo || '-' }}</td>
             <td>{{ row.clientMailId || '-' }}</td>
             <td>

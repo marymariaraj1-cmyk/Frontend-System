@@ -160,10 +160,12 @@ export class CashBookFieldConfigComponent implements OnInit {
   }
 
   protected openDelete(field: CashBookFieldConfig): void {
-    if (field.inUse) {
-      return;
-    }
     this.deleteTarget.set(field);
+  }
+
+  /** Dates with saved amounts, shown in the delete confirmation when the field is in use. */
+  protected deleteUsedDates(): string {
+    return (this.deleteTarget()?.recentDates ?? []).join(', ');
   }
 
   protected closeDelete(): void {

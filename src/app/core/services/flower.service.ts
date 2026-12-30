@@ -14,7 +14,8 @@ export class FlowerService {
   }
 
   saveFlower(flower: Flower): Observable<ApiResponse<void>> {
-    return this.api.post<void>('/flowers/save', flower);
+    const { clientId: _clientId, ...payload } = flower;
+    return this.api.post<void>('/flowers/save', payload);
   }
 
   deleteFlower(flowerId: string): Observable<ApiResponse<void>> {

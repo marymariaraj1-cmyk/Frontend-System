@@ -1,0 +1,20 @@
+<div class="unassigned-shell">
+  <div class="unassigned-card">
+    <div class="unassigned-lang">
+      <button type="button" [class.active]="i18n.lang() === 'en'" (click)="switchLang('en')">EN</button>
+      <button type="button" [class.active]="i18n.lang() === 'ta'" (click)="switchLang('ta')">தமிழ்</button>
+    </div>
+
+    <div class="unassigned-icon">
+      <span class="material-symbols-rounded">group_off</span>
+    </div>
+
+    <h1>{{ 'unassigned.title' | i18n }}</h1>
+    <p>{{ 'unassigned.message' | i18n }}</p>
+
+    <button type="button" class="unassigned-logout" (click)="logout()">
+      <span class="material-symbols-rounded">logout</span>
+      <span>{{ 'unassigned.logout' | i18n }}</span>
+    </button>
+  </div>
+</div>

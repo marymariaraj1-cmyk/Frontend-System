@@ -1,5 +1,10 @@
 const PRINT_SCRIPT =
-  '<script>window.onload=function(){window.print();}<\/script>';
+  '<script>window.onload=function(){' +
+  'function go(){window.print();}' +
+  'try{if(document.fonts&&document.fonts.load){' +
+  "Promise.allSettled([document.fonts.load('500 10pt \"Noto Sans\"'),document.fonts.load('700 10pt \"Noto Sans\"'),document.fonts.load('500 10pt \"Noto Sans Tamil\"'),document.fonts.load('700 10pt \"Noto Sans Tamil\"')]).then(function(){return document.fonts.ready;}).then(function(){setTimeout(go,80);}).catch(function(){setTimeout(go,80);});" +
+  '}else{go();}}catch(e){go();}' +
+  '};<\/script>';
 
 function ensurePrintTrigger(html: string): string {
   if (html.includes('window.print')) {

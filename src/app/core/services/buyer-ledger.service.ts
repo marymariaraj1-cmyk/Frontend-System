@@ -6,6 +6,7 @@ import {
   BuyerLedgerDetailRow,
   BuyerLedgerEntry,
   BuyerSalesItem,
+  LedgerDetailData,
   LedgerReportRow,
 } from '../models/ledger';
 import { ApiService } from './api.service';
@@ -23,22 +24,26 @@ export class BuyerLedgerService {
     buyerId: string,
     fromDate?: string,
     toDate?: string,
-  ): Observable<ApiResponse<BuyerLedgerDetailRow[]>> {
+  ): Observable<ApiResponse<LedgerDetailData<BuyerLedgerDetailRow>>> {
     let params = `buyerId=${encodeURIComponent(buyerId)}`;
     if (fromDate && toDate) {
       params += `&fromDate=${fromDate}&toDate=${toDate}`;
     }
-    return this.api.get<BuyerLedgerDetailRow[]>(`/buyer-ledger-detail/data?${params}`);
+    return this.api.get<LedgerDetailData<BuyerLedgerDetailRow>>(
+      `/buyer-ledger-detail/data?${params}`,
+    );
   }
 
   getBuyerReportDetail(
     buyerId: string,
     fromDate: string,
     toDate: string,
-  ): Observable<ApiResponse<BuyerLedgerDetailRow[]>> {
+  ): Observable<ApiResponse<LedgerDetailData<BuyerLedgerDetailRow>>> {
     const params =
       `buyerId=${encodeURIComponent(buyerId)}&fromDate=${fromDate}&toDate=${toDate}&report=true`;
-    return this.api.get<BuyerLedgerDetailRow[]>(`/buyer-ledger-detail/data?${params}`);
+    return this.api.get<LedgerDetailData<BuyerLedgerDetailRow>>(
+      `/buyer-ledger-detail/data?${params}`,
+    );
   }
 
   getBuyerNames(): Observable<ApiResponse<string[]>> {

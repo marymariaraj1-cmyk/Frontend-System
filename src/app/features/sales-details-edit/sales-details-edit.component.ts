@@ -19,7 +19,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { formatCurrency, formatTotalWithPrecision, maxDecimalPlaces } from '../../core/utils/currency-format.util';
 import { formatDate } from '../../core/utils/date.util';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { roundOff } from '../../core/utils/round-off.util';
+import { formatWeightFixed, formatWeightTotal, maxWeightDecimalPlaces, roundOff } from '../../core/utils/round-off.util';
 import { formatApiDate, isDecimal } from '../../core/utils/sales.util';
 
 interface EditRow {
@@ -169,6 +169,7 @@ export class SalesDetailsEditComponent implements OnInit {
   protected readonly noData = signal(false);
 
   protected readonly formatCurrency = formatCurrency;
+  protected readonly formatWeight = formatWeightFixed;
 
   protected salesNameLabel(value: string): string {
     return value && value.trim() ? value : this.i18n.translate('fls.sale.label');
@@ -211,7 +212,7 @@ export class SalesDetailsEditComponent implements OnInit {
     }
     return {
       bag: String(bag),
-      qty: formatTotalWithPrecision(qty, maxDecimalPlaces(qtyValues)),
+      qty: formatWeightTotal(qty, maxWeightDecimalPlaces(qtyValues)),
       amount: formatTotalWithPrecision(amount, maxDecimalPlaces(amountValues)),
     };
   });
@@ -316,8 +317,8 @@ export class SalesDetailsEditComponent implements OnInit {
             origFlower: entry.flowerType ?? '',
             bag: entry.bagCount != null ? String(entry.bagCount) : '',
             origBag: entry.bagCount != null ? String(entry.bagCount) : '',
-            weight: this.formatDecimal(entry.totalWeight),
-            origWeight: this.formatDecimal(entry.totalWeight),
+            weight: entry.totalWeight != null ? formatWeightFixed(entry.totalWeight) : '',
+            origWeight: entry.totalWeight != null ? formatWeightFixed(entry.totalWeight) : '',
             rate: this.formatDecimal(entry.perKgRate),
             origRate: this.formatDecimal(entry.perKgRate),
             amount: this.formatDecimal(entry.price),
@@ -570,7 +571,7 @@ export class SalesDetailsEditComponent implements OnInit {
         '<tr>' +
         '<td class="left">' + (i + 1) + '</td>' +
         '<td class="left">' + (row.flower || '-') + '</td>' +
-        '<td class="right">' + (row.weight || '-') + '</td>' +
+        '<td class="right">' + (row.weight ? this.formatWeight(row.weight) : '-') + '</td>' +
         '<td class="right">' + (row.rate || '-') + '</td>' +
         '<td class="right">' + (row.amount || '-') + '</td>' +
         '<td class="left">' + this.salesNameLabel(row.customer) + '</td>' +
@@ -595,15 +596,15 @@ export class SalesDetailsEditComponent implements OnInit {
           config.bagCount != null && (config.bagCount as number) > 0 ? String(config.bagCount) : '—';
         bagSideBody +=
           '<div style="margin-bottom:4px;">' +
-          '<div style="font-weight:700; font-size:8px; text-transform:uppercase; letter-spacing:0.3px;">' +
+          '<div style="font-weight:700; font-size:9.5pt; text-transform:uppercase; letter-spacing:normal;">' +
           flowerName +
           '</div>' +
-          '<div style="font-size:7.5px; line-height:1.4;">' +
+          '<div style="font-size:9pt; line-height:1.35;">' +
           t('bag.limit.configured') +
           ': ' +
           configuredDisplay +
           '</div>' +
-          '<div style="font-size:7.5px; line-height:1.4;">' +
+          '<div style="font-size:9pt; line-height:1.35;">' +
           t('bag.limit.sales.count') +
           ': ' +
           salesBagCount +
@@ -612,7 +613,7 @@ export class SalesDetailsEditComponent implements OnInit {
       });
       bagSideHtml =
         '<div style="min-width:90px; max-width:110px; text-align:left; border-left:1px solid #000; padding-left:6px; margin-left:6px;">' +
-        '<div style="font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; text-align:center; margin-bottom:3px;">' +
+        '<div style="font-size:10pt; font-weight:700; text-transform:uppercase; letter-spacing:normal; text-align:center; margin-bottom:3px;">' +
         t('bag.limit.title') +
         '</div>' +
         bagSideBody +
@@ -736,7 +737,7 @@ export class SalesDetailsEditComponent implements OnInit {
         return;
       }
 
-      editedRows.push({ salesId: row.salesId, flowerType: flower, bagCount: row.bag, totalWeight: weight, price: rate, amount, customerName: row.customer.trim() });
+      editedRows.push({ salesId: row.salesId, flowerType: flower, bagCount: row.bag?.trim() || undefined, totalWeight: weight, price: rate, amount, customerName: row.customer.trim() });
     }
 
     const debitValue = this.debit().trim();

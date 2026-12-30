@@ -2,7 +2,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
-import { BuyerLedgerDetailRow, BuyerSalesItem } from '../../core/models/ledger';
+import { BuyerLedgerDetailRow, BuyerSalesItem, LedgerDetailData } from '../../core/models/ledger';
+import { calculateLedgerSummary, latestLedgerRow } from '../../core/utils/ledger-summary.util';
 import { ReceiptPrintButtonsComponent } from '../../core/components/receipt-print-buttons/receipt-print-buttons.component';
 import { DataTableComponent, DataTableColumn } from '../../core/components/data-table/data-table.component';
 import { DraggableDirective } from '../../core/directives/draggable.directive';
@@ -16,7 +17,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { formatCurrency } from '../../core/utils/currency-format.util';
 import { formatDate } from '../../core/utils/date.util';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { formatDecimal } from '../../core/utils/round-off.util';
+import { formatWeightFixed } from '../../core/utils/round-off.util';
 
 @Component({
   selector: 'app-buyer-ledger-detail',
@@ -34,10 +35,12 @@ export class BuyerLedgerDetailComponent implements OnInit {
   private readonly receipt = inject(ReceiptService);
 
   protected readonly formatCurrency = formatCurrency;
-  protected readonly formatDecimal = formatDecimal;
+  protected readonly formatWeightFixed = formatWeightFixed;
   protected readonly buyerId = signal('');
   protected readonly buyerName = signal('');
   protected readonly rows = signal<BuyerLedgerDetailRow[]>([]);
+  /** Opening carried into the displayed set when it has no rows (backend fallback). */
+  protected readonly carriedOpening = signal(0);
   protected readonly loading = signal(false);
   protected readonly loaded = signal(false);
 
@@ -46,6 +49,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
   protected readonly popupTitle = signal('');
   protected readonly popupItems = signal<BuyerSalesItem[]>([]);
   protected readonly currentSalesDate = signal('');
+  protected readonly popupLedgerActive = signal<string | undefined>(undefined);
   protected readonly source = signal<'ledger' | 'report'>('ledger');
   protected readonly showClosed = signal(false);
 
@@ -104,6 +108,17 @@ export class BuyerLedgerDetailComponent implements OnInit {
       return this.rows();
     }
     return this.showClosed() ? this.rows() : this.rows().filter((row) => this.isActive(row));
+  });
+
+  /** Single source of truth for the summary, the header cards and the print. */
+  protected readonly summary = computed(() =>
+    calculateLedgerSummary(this.totalBase(), 'buyer', this.openingForEmptyBase()),
+  );
+
+  /** Latest Entry panel values, calculated by the same shared function. */
+  protected readonly latestSummary = computed(() => {
+    const last = this.latestEntry();
+    return last ? calculateLedgerSummary([last], 'buyer') : null;
   });
 
   protected readonly columns = computed<DataTableColumn[]>(() =>
@@ -274,6 +289,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
       return;
     }
     this.currentSalesDate.set(salesDate);
+    this.popupLedgerActive.set(ledgerActive);
     this.popupLoading.set(true);
     this.popupOpen.set(true);
     this.popupTitle.set(
@@ -301,6 +317,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
     this.popupOpen.set(false);
     this.popupItems.set([]);
     this.currentSalesDate.set('');
+    this.popupLedgerActive.set(undefined);
   }
 
   protected onOverlayClick(event: Event): void {
@@ -313,9 +330,18 @@ export class BuyerLedgerDetailComponent implements OnInit {
     return this.popupItems().reduce((sum, item) => sum + (Number(item.price) || 0), 0);
   }
 
-  protected popupDiscount(): number {
+  private selectedPopupRow(): BuyerLedgerDetailRow | undefined {
     const salesDate = this.currentSalesDate();
-    const row = this.rows().find((r) => r.salesDate === salesDate);
+    const active = this.popupLedgerActive();
+    if (active !== undefined && active !== null && active !== '') {
+      const byActive = this.rows().find((r) => r.salesDate === salesDate && r.ledgerActive === active);
+      if (byActive) return byActive;
+    }
+    return this.rows().find((r) => r.salesDate === salesDate);
+  }
+
+  protected popupDiscount(): number {
+    const row = this.selectedPopupRow();
     return row ? Number(row.discount) || 0 : 0;
   }
 
@@ -333,12 +359,12 @@ export class BuyerLedgerDetailComponent implements OnInit {
     const todayPurchase = this.popupTotal();
     const discount = this.popupDiscount();
     const finalTodayPurchase = todayPurchase - discount;
-    const salesDate = this.currentSalesDate();
-    const row = this.rows().find((r) => r.salesDate === salesDate);
+    const row = this.selectedPopupRow();
     const opening = row ? Number(row.openingBalance) || 0 : 0;
     const received = row ? Number(row.cash) || 0 : 0;
-    const total = finalTodayPurchase + opening;
-    const balance = total - received;
+    // Task3: total excludes discount; discount is applied in balance (after Amount Received).
+    const total = todayPurchase + opening;
+    const balance = total - received - discount;
     return {
       todayPurchase,
       discount,
@@ -370,59 +396,61 @@ export class BuyerLedgerDetailComponent implements OnInit {
       .map((row, idx) => {
         const base =
           `<tr>` +
-          `<td class="left">${this.escapeHtml(formatDate(row.salesDate))}</td>`;
+          `<td class="left rcpt-date">${this.escapeHtml(formatDate(row.salesDate))}</td>`;
         const body = report
-          ? `<td class="right"><span style="color:#15803d;">${this.formatNum(row.cash)}</span></td>` +
-            `<td class="right"><span style="color:#b91c1c;">${this.formatNum(row.purchase)}</span></td>`
-          : `<td class="right">${this.formatNum(row.openingBalance)}</td>` +
-            `<td class="right"><span style="color:#b91c1c;">${this.formatNum(row.purchase)}</span></td>` +
-            `<td class="right"><span style="color:#15803d;">${this.formatNum(row.cash)}</span></td>` +
-            `<td class="right">${this.formatNum(row.closingBalance)}</td>`;
+          ? `<td class="right rcpt-amt">${this.formatNumPlain(row.cash)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.purchase)}</td>`
+          : `<td class="right rcpt-amt">${this.formatNumPlain(row.openingBalance)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.purchase)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.cash)}</td>` +
+            `<td class="right rcpt-amt">${this.formatNumPlain(row.closingBalance)}</td>`;
         return base + body + `</tr>`;
       })
       .join('');
 
     const headers = report
-      ? `<th class="left">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.report.col.credit.amt'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.report.col.debit.amt'))}</th>`
-      : `<th class="left">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.col.purchase'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.col.cash'))}</th>` +
-        `<th class="right">${this.escapeHtml(this.i18n.translate('ledger.detail.col.closing.balance'))}</th>`;
+      ? `<th class="left rcpt-date">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.report.col.credit.amt'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.report.col.debit.amt'))} (&#8377;)</th>`
+      : `<th class="left rcpt-date">${this.escapeHtml(this.i18n.translate('ledger.report.col.sales.date'))}</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.col.purchase'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.col.cash'))} (&#8377;)</th>` +
+        `<th class="right rcpt-amt">${this.escapeHtml(this.i18n.translate('ledger.detail.col.closing.balance'))} (&#8377;)</th>`;
 
-    const totalPurchasePrint = printRows.reduce((sum, r) => sum + (Number(r.purchase) || 0), 0);
-    const totalCashPrint = printRows.reduce((sum, r) => sum + (Number(r.cash) || 0), 0);
-    const balancePrint = totalCashPrint - totalPurchasePrint;
+    const summary = this.summary();
+    const openingPrint = summary.openingBalance;
+    const totalPurchasePrint = summary.increase;
+    const totalCashPrint = summary.decrease;
+    const balancePrint = summary.balance;
     const balancePrintAbs = Math.abs(balancePrint);
     const balancePrintLabel =
-      balancePrint < 0
+      balancePrint > 0
         ? this.i18n.translate('ledger.summary.balance.debit')
-        : balancePrint > 0
+        : balancePrint < 0
           ? this.i18n.translate('ledger.summary.balance.credit')
           : this.i18n.translate('ledger.summary.balance');
-    const balancePrintColor = balancePrint < 0 ? '#b91c1c' : balancePrint > 0 ? '#15803d' : '#4338ca';
-
     const summaryHtml =
-      `<div style="max-width:420px;margin:10px auto 0;background:#f8fafc;border:1px solid #e0e7ff;border-radius:8px;padding:8px 10px;">` +
-      `<div style="text-align:center;font-weight:700;font-size:8px;color:#4338ca;letter-spacing:0.6px;text-transform:uppercase;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #e0e7ff;">&#9998; ${this.escapeHtml(this.i18n.translate('ledger.summary.title'))}</div>` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#10022; ${this.escapeHtml(this.i18n.translate('ledger.summary.flower.purchase'))}</span><strong style="color:#15803d;">${this.formatNum(totalPurchasePrint)}</strong></div>` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e0e7ff;font-size:8px;"><span style="color:#475569;">&#9673; ${this.escapeHtml(this.i18n.translate('ledger.summary.cash.received'))}</span><strong style="color:#b91c1c;">${this.formatNum(totalCashPrint)}</strong></div>` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin-top:6px;background:#fff;border:1px solid #c7d2fe;border-radius:6px;font-size:9px;font-weight:700;"><span style="color:${balancePrintColor};">&#9670; ${this.escapeHtml(balancePrintLabel)}</span><span style="color:${balancePrintColor};">${this.formatNum(balancePrintAbs)}</span></div>` +
+      `<div style="max-width:420px;margin:10px auto 0;background:#fff;border:1px solid #000;border-radius:0;padding:8px 10px;">` +
+      `<div style="text-align:center;font-weight:700;font-size:9.5pt;letter-spacing:normal;text-transform:uppercase;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #000;">&#9998; ${this.escapeHtml(this.i18n.translate('ledger.summary.title'))}</div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #000;font-size:10.5pt;"><span>&#9873; ${this.escapeHtml(this.i18n.translate('ledger.detail.col.opening.balance'))}</span><strong style="font-weight:700;">${this.formatNum(openingPrint)}</strong></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #000;font-size:10.5pt;"><span>&#10022; ${this.escapeHtml(this.i18n.translate('ledger.summary.flower.purchase'))}</span><strong style="font-weight:700;">${this.formatNum(totalPurchasePrint)}</strong></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #000;font-size:10.5pt;"><span>&#9673; ${this.escapeHtml(this.i18n.translate('ledger.summary.cash.received'))}</span><strong style="font-weight:700;">${this.formatNum(totalCashPrint)}</strong></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin-top:6px;background:#fff;border:1px solid #000;border-radius:0;font-size:11.5pt;font-weight:700;"><span>&#9670; ${this.escapeHtml(balancePrintLabel)}</span><span>${this.formatNum(balancePrintAbs)}</span></div>` +
       `</div>`;
 
+    const dense = !report; // 5-column view has 4 numeric cols; 3-column report view fits comfortably
     const content =
       `<div class="print-header">` +
-      `<h2>${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
-      `<p>${this.escapeHtml(this.buyerName() || '')}</p>` +
+      `<h2 style="font-size:var(--rcpt-meta);">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
+      `<p style="font-size:var(--rcpt-title);font-weight:700;">${this.escapeHtml(this.buyerName() || '')}</p>` +
       `</div>` +
-      `<table>` +
+      `<table${dense ? ' class="rcpt-dense-table" data-rcpt-fit="dense"' : ''}>` +
       `<thead><tr>${headers}</tr></thead><tbody>${rowsHtml}</tbody></table>` +
       summaryHtml +
       (report
         ? ``
-        : `<div class="summary-line"><strong>${this.escapeHtml(this.i18n.translate('ledger.detail.col.closing.balance'))}</strong> ${this.formatNum(lastRow.closingBalance)}</div>`);
+        : `<div class="summary-line"><strong>${this.escapeHtml(this.i18n.translate('ledger.detail.col.closing.balance'))}</strong> ${this.formatNum(this.latestSummary()?.balance ?? lastRow.closingBalance)}</div>`);
 
     const result = await this.receipt.output(content, {
       title: this.i18n.translate('buyer.ledger.detail.title'),
@@ -447,7 +475,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
         (item, i) =>
           `<tr>` +
           `<td class="left">${this.escapeHtml(item.flowerType || '-')}</td>` +
-          `<td class="right">${this.formatDecimal(item.totalWeight)}</td>` +
+          `<td class="right">${this.formatWeightFixed(item.totalWeight)}</td>` +
           `<td class="right">${this.formatNum(item.perKgRate)}</td>` +
           `<td class="right">${this.formatNum(item.price)}</td>` +
           `</tr>`,
@@ -455,40 +483,42 @@ export class BuyerLedgerDetailComponent implements OnInit {
       .join('');
 
     const balanceBadgeHtml = s.balanceBadge
-      ? ` <span style="border:1px solid #000;border-radius:6px;padding:0 3px;font-size:7px;">${this.escapeHtml(
+      ? ` <span style="border:1px solid #000;border-radius:6px;padding:0 3px;font-size:9pt;">${this.escapeHtml(
           this.i18n.translate(s.balanceBadge === 'debit' ? 'fac.debit' : 'fac.credit'),
         )}</span>`
       : '';
 
     const summaryRows =
-      `<tr style="border-top:1px solid #000;">` +
+      // Prompt3/4 line formation: end-of-items line comes from rcpt-items-compact last-row border (no extra top border here).
+      // Task3: Discount moved below Credit/Amount Received; Total excludes discount, Balance includes discount.
+      `<tr>` +
       `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.today.purchase'))}</td>` +
       `<td class="amt">${this.formatNum(s.todayPurchase)}</td></tr>` +
+      `<tr class="sum-sep-top">` +
+      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.final.today.purchase'))}</td>` +
+      `<td class="amt">${this.formatNum(s.finalTodayPurchase)}</td></tr>` +
+      `<tr class="sum-sep-bottom">` +
+      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.opening'))}</td>` +
+      `<td class="amt">${this.formatNum(s.opening)}</td></tr>` +
+      `<tr>` +
+      `<td class="lbl" style="text-align:right;font-weight:700;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.total'))}</td>` +
+      `<td class="amt" style="font-weight:700;">${this.formatNum(s.total)}</td></tr>` +
+      `<tr>` +
+      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.received'))}</td>` +
+      `<td class="amt">${this.formatNum(s.received)}</td></tr>` +
       `<tr>` +
       `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.col.discount'))}</td>` +
       `<td class="amt">${this.formatNum(s.discount)}</td></tr>` +
       `<tr>` +
-      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.final.today.purchase'))}</td>` +
-      `<td class="amt">${this.formatNum(s.finalTodayPurchase)}</td></tr>` +
-      `<tr>` +
-      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.opening'))}</td>` +
-      `<td class="amt">${this.formatNum(s.opening)}</td></tr>` +
-      `<tr class="final">` +
-      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.total'))}</td>` +
-      `<td class="amt">${this.formatNum(s.total)}</td></tr>` +
-      `<tr>` +
-      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.received'))}</td>` +
-      `<td class="amt">${this.formatNum(s.received)}</td></tr>` +
-      `<tr class="final">` +
-      `<td class="lbl" style="text-align:right;">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.balance'))}${balanceBadgeHtml}</td>` +
-      `<td class="amt">${this.formatNum(s.balanceAbs)}</td></tr>`;
+      `<td class="lbl" style="text-align:right;font-weight:700;font-size:var(--rcpt-final);">${this.escapeHtml(this.i18n.translate('buyer.ledger.summary.balance'))}${balanceBadgeHtml}</td>` +
+      `<td class="amt" style="font-weight:700;font-size:var(--rcpt-final);">${this.formatNum(s.balanceAbs)}</td></tr>`;
 
     const content =
       `<div class="print-header">` +
-      `<h2>${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
-      `<p>${this.escapeHtml(this.buyerName() || '')} - ${this.escapeHtml(this.formatDateStr(this.currentSalesDate()))}</p>` +
+      `<h2 style="font-size:var(--rcpt-meta);">${this.escapeHtml(this.i18n.translate('buyer.ledger.detail.title'))}</h2>` +
+      `<p style="font-size:var(--rcpt-title);font-weight:700;">${this.escapeHtml(this.buyerName() || '')} - ${this.escapeHtml(this.formatDateStr(this.currentSalesDate()))}</p>` +
       `</div>` +
-      `<table>` +
+      `<table class="rcpt-items-compact">` +
       `<thead><tr>` +
       `<th class="left">${this.escapeHtml(this.i18n.translate('report.col.flower.type'))}</th>` +
       `<th class="right">${this.escapeHtml(this.i18n.translate('report.col.weight'))}</th>` +
@@ -528,9 +558,10 @@ export class BuyerLedgerDetailComponent implements OnInit {
         this.loading.set(false);
         this.loaded.set(true);
         if (response.success) {
-          this.rows.set(response.data);
+          this.applyDetail(response.data);
         } else {
           this.rows.set([]);
+          this.carriedOpening.set(0);
           this.toast.error(response.message);
         }
       },
@@ -538,9 +569,42 @@ export class BuyerLedgerDetailComponent implements OnInit {
         this.loading.set(false);
         this.loaded.set(true);
         this.rows.set([]);
+        this.carriedOpening.set(0);
         this.toast.error(extractErrorMessage(error, this.i18n.translate('common.load.failed')));
       },
     });
+  }
+
+  private applyDetail(
+    data: LedgerDetailData<BuyerLedgerDetailRow> | BuyerLedgerDetailRow[] | null | undefined,
+  ): void {
+    // Tolerate the previous array payload so a mixed deployment cannot blank the screen.
+    if (Array.isArray(data)) {
+      this.rows.set(data);
+      this.carriedOpening.set(0);
+      return;
+    }
+    this.rows.set(data?.rows ?? []);
+    this.carriedOpening.set(Number(data?.openingBalance) || 0);
+  }
+
+  /**
+   * Opening carried into a displayed set that has no rows.
+   * In the all-ledger view an empty set usually means every row is settled and
+   * hidden, so the balance carried in is the closing balance of the latest row
+   * (rule 2). Otherwise the backend-supplied carried/configured value is used.
+   */
+  private openingForEmptyBase(): number {
+    if (this.totalBase().length > 0) {
+      return this.carriedOpening();
+    }
+    if (!this.isReport()) {
+      const last = latestLedgerRow(this.rows());
+      if (last) {
+        return Number(last.closingBalance) || 0;
+      }
+    }
+    return this.carriedOpening();
   }
 
   private totalBase(): BuyerLedgerDetailRow[] {
@@ -548,21 +612,19 @@ export class BuyerLedgerDetailComponent implements OnInit {
   }
 
   protected latestEntry(): BuyerLedgerDetailRow | null {
-    const rows = this.displayRows();
-    return rows.length > 0 ? rows[rows.length - 1] : null;
+    return latestLedgerRow(this.totalBase());
   }
 
   protected startOpening(): number {
-    const rows = this.displayRows();
-    return rows.length > 0 ? Number(rows[0].openingBalance) || 0 : 0;
+    return this.summary().openingBalance;
   }
 
   protected totalPurchase(): number {
-    return this.totalBase().reduce((sum, row) => sum + (Number(row.purchase) || 0), 0);
+    return this.summary().increase;
   }
 
   protected totalCash(): number {
-    return this.totalBase().reduce((sum, row) => sum + (Number(row.cash) || 0), 0);
+    return this.summary().decrease;
   }
 
   protected currentDayPurchase(): number {
@@ -584,7 +646,7 @@ export class BuyerLedgerDetailComponent implements OnInit {
   }
 
   protected balance(): number {
-    return this.totalCash() - this.totalPurchase();
+    return this.summary().balance;
   }
 
   protected balanceAbs(): number {
@@ -597,18 +659,19 @@ export class BuyerLedgerDetailComponent implements OnInit {
   }
 
   protected balanceIsDebit(): boolean {
-    return this.balance() < 0;
-  }
-
-  protected balanceIsCredit(): boolean {
+    // Buyer convention: positive = the buyer owes (Debit).
     return this.balance() > 0;
   }
 
+  protected balanceIsCredit(): boolean {
+    return this.balance() < 0;
+  }
+
   protected balanceLabel(): string {
-    if (this.balance() < 0) {
+    if (this.balance() > 0) {
       return this.i18n.translate('ledger.summary.balance.debit');
     }
-    if (this.balance() > 0) {
+    if (this.balance() < 0) {
       return this.i18n.translate('ledger.summary.balance.credit');
     }
     return this.i18n.translate('ledger.summary.balance');
@@ -630,6 +693,19 @@ export class BuyerLedgerDetailComponent implements OnInit {
 
   private formatNum(value: number | null | undefined | string): string {
     return formatCurrency(value);
+  }
+
+  /** Plain number for dense ledger print tables (no ₹ prefix), Indian grouping, 2 decimals. */
+  private formatNumPlain(value: number | null | undefined | string): string {
+    const n = Number(value ?? 0);
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.abs(n);
+    const fixed = abs.toFixed(2);
+    const [intPart, decPart] = fixed.split('.');
+    const last3 = intPart.slice(-3);
+    const rest = intPart.slice(0, -3);
+    const grouped = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 : last3;
+    return sign + grouped + '.' + decPart;
   }
 
   private formatDateStr(dateStr: string): string {
